@@ -818,6 +818,7 @@ function renderIntegratedPlan(){
 }
 
 function onSqClick(rank,file){
+  if(MODE==='calc'){if(typeof calcClick==='function')calcClick(rank,file);return;}
   if(MISTAKE_REPLAY){mistakeReplayClick(rank,file);return;}
   if(PUZZLE&&MODE==='puzzles'){puzzleClick(rank,file);return;}
   if(MODE==='bot'){botClick(rank,file);return;}
@@ -2362,6 +2363,7 @@ function drawMoveList(){
 
 // ─── CONTROLS ────────────────────────────────────────────────────────────────
 function goBack(){
+  if(MODE==='calc'){if(typeof calcUndo==='function')calcUndo();return;}
   if(PUZZLE&&MODE==='puzzles'){
     resetPuzzlePosition(PUZZLE);
     return;
@@ -2395,6 +2397,7 @@ function fullReset(){
 }
 
 function doReset(){
+  if(MODE==='calc'){if(typeof calcRestart==='function')calcRestart();return;}
   if(MODE==='mistakes'){startMistakeDrillPosition(MISTAKE_DRILL.index);return;}
   if(MODE==='puzzles'&&PUZZLE){resetPuzzlePosition(PUZZLE);return;}
   const wasSession=SESSION_STARTED;
@@ -2409,9 +2412,10 @@ function doFlip(){FLIPPED=!FLIPPED;drawBoard();}
 
 // ─── MODE SWITCHING ───────────────────────────────────────────────────────────
 function setMode(mode){
+  if(typeof calcLeave==='function')calcLeave();
   MISTAKE_REPLAY=null;PUZZLE=null;
   MODE=mode;BOT_ACTIVE=false;SEL=null;LDOTS=[];SESSION_STARTED=false;PRACTICE_LOCK=false;STUDY_PHASE='opening';STUDY_PLAN=null;MID_FEEDBACK='';MID_PRE_ANALYSIS=null;
-  document.querySelectorAll('.nb').forEach((b,i)=>b.classList.toggle('on',['drill','mistakes','bot','stats','puzzles','coach'][i]===mode));
+  document.querySelectorAll('.nb').forEach((b,i)=>b.classList.toggle('on',['drill','mistakes','bot','stats','puzzles','coach','calc'][i]===mode));
   show('linecard',mode==='drill');
   show('expcard',mode==='drill'||mode==='mistakes');
   show('midbotcard',mode==='drill');
@@ -2422,6 +2426,9 @@ function setMode(mode){
   show('puzzlecard',mode==='puzzles');
   show('coachcard',mode==='coach');
   show('cmcard',mode==='coach');
+  show('calccard',mode==='calc');
+  show('opcard',mode!=='calc');
+  show('mvcard',mode!=='calc');
   show('randbtn',mode==='drill');
   show('newgamebtn',mode==='bot');
   show('revbtn',false);
@@ -2432,6 +2439,7 @@ function setMode(mode){
   document.getElementById('gameoveroverlay')?.classList.add('hidden');
   document.getElementById('playhud')?.classList.remove('hidden');
   fullReset();
+  if(mode==='calc'&&typeof calcEnter==='function')calcEnter();
   if(mode==='drill'){
     buildLineSelector();renderStudy();initSF();
     const m='TRAIN: recall your opening, then continue directly into coached middlegame play. Wrong opening moves reset; middlegame errors are graded and retried.';
