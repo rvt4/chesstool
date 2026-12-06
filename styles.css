@@ -312,3 +312,20 @@ nav{display:flex;gap:5px;flex-wrap:wrap}
 .cmall{margin:4px 0 8px;font-size:.82rem}.cmall summary{cursor:pointer;color:var(--acc);margin-bottom:6px}
 .cmphase{padding:6px 0;border-top:1px solid var(--bdr,#5553);line-height:1.45}
 .cmbtns .mini{padding:5px 10px;font-size:.8rem}
+
+/* ═══ Calc tab (V2.35) ═══ */
+#board.calchide .psv{visibility:hidden}
+.cxrow{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0;align-items:center}
+.cxrow .skb{flex:1 1 auto;min-width:58px}
+.cxrow .cb{flex:1 1 auto}
+.cxrow .cb[disabled]{opacity:.4;cursor:default}
+.cxq{font-size:.85rem;margin:9px 0;color:var(--txt);line-height:1.5}
+.cxnote{font-size:.76rem;color:var(--muted);margin:6px 0;line-height:1.5}
+.cxnote b,.cxq b{color:var(--acc)}
+.cxline{font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.7;color:var(--txt);background:var(--mbg);border:1px solid var(--bdr);border-radius:4px;padding:7px 9px;margin:6px 0;word-break:break-word}
+.cxline .ok,.cxnote .ok{color:#6fbf73;font-weight:600}.cxline .no{color:#e57373}.cxline .dim{color:var(--muted)}
+.cxinput{width:100%;box-sizing:border-box;background:var(--mbg);border:1px solid var(--bdr);color:var(--txt);border-radius:4px;padding:10px;font-size:16px;font-family:'JetBrains Mono',monospace;margin:4px 0}
+.cxinput:focus{outline:none;border-color:var(--acc)}
+.cxopts .cb{white-space:normal;text-align:center}
+.cxopts .cb[disabled]{opacity:.55}
+body.calcmode .playhudtop{display:none} /* don't leak the opening name while calculating blind */

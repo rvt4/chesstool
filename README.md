@@ -1,4 +1,24 @@
-# ChessTool V2.34
+# ChessTool V2.35
+
+## New in V2.35 — Calc tab (calculation, visualization, notation, blindfold)
+
+New **Calc** tab, code in `js/calc.js` (plus small hooks in `app.js`, `index.html`, `styles.css`).
+
+- **Calculate** — positions from your real games and the Positional Masters set. Think with the
+  board visible, then hide it and enter the whole line (your move, their reply, your next move...)
+  by tapping squares on a board that does *not* move. Slips (tapping a square that has no piece in
+  your calculated position, or an illegal move) are counted. Graded against Stockfish's line for
+  2-6 of your moves; first moves that evaluate within 0.35 pawns of the best count too. Then step
+  through the engine line and your line on the board. Offline, only the first move can be checked.
+- **Visualize** — study a position, hide the board, follow a short list of moves as text (2-10 plies),
+  then answer 3 questions (what is on a square? where is a piece?). No engine needed.
+- **Notation** — empty-board coordinate and light/dark drills, "read the move" (tap the piece and
+  square for a SAN move such as Nbd2 or exd5+), and "write the move" (pick the right SAN).
+- **Blindfold** — full game vs the bot with the board hidden; type moves (e4, Nf3, exd5, o-o, even
+  lowercase piece letters). 3 peeks per game, illegal tries are counted, PGN given at the end.
+- Progress is saved on the device under `chesstool_calc_v1`.
+
+## V2.34
 
 ## New in V2.34 — repertoire audit, resign/draw vs bots, Road to CM
 
