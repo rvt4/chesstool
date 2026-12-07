@@ -1,4 +1,10 @@
-# ChessTool V2.35
+# ChessTool V2.36
+
+## New in V2.36 — Forcing and Quiet calculation
+- Each move in your line (yours and theirs) is checked on its own; anything within 0.5 pawns of best passes.
+- Forcing: positions opening with a check or capture, including "punish the mistake" positions from your blunders.
+- Quiet: 3 plies, then judge better / equal / worse.
+- Slips per position tracked over time.
 
 ## New in V2.35 — Calc tab (calculation, visualization, notation, blindfold)
 
