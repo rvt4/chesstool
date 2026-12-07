@@ -179,7 +179,7 @@ if(typeof document==='undefined'){if(typeof module!=='undefined')module.exports=
 
 // ─── progress ───────────────────────────────────────────────────────────────
 function defProg(){return{
-  calc:{lvl:3,log:[]},
+  calc:{lvl:2,mode:'forcing',log:[]},
   vis:{lvl:4,log:[]},
   not:{tap:{n:0,c:0,ms:0},color:{n:0,c:0},read:{n:0,c:0},write:{n:0,c:0},best:0},
   blind:{games:0,illegal:0,peeks:0,longest:0,log:[]}
@@ -233,33 +233,61 @@ function widePool(){
 }
 
 // ═══ CALCULATE ═════════════════════════════════════════════════════════════
+const FORCING=/[x+#]/;
+const QUIET_PLIES=3;
+// Forcing pool: bundled positions whose best move is a check/capture, plus
+// "punish it" positions (right after your real blunder) that the engine
+// confirms start with a check or capture.
+function punishItems(){
+  if(typeof MY_PUZZLES==='undefined')return[];
+  const out=[];
+  MY_PUZZLES.forEach(p=>{
+    try{
+      const u=legalMoves(p.fen).find(m=>sanFull(p.fen,m).replace(/[+#]/g,'')===String(p.playedSan).replace(/[+#?!]/g,''));
+      if(!u)return;
+      const fen=applyUci(p.fen,u);if(!legalMoves(fen).length)return;
+      out.push({id:'pun-'+p.id,fen,kind:'punish',title:'Punish the mistake',note:'This is the position after you played '+p.playedSan+' in a real game.'});
+    }catch(e){}
+  });
+  return out;
+}
+function modePool(mode){
+  const base=poolItems();
+  if(mode==='quiet')return base.filter(x=>x.bestSan&&!FORCING.test(x.bestSan));
+  return base.filter(x=>FORCING.test(x.bestSan||'')).concat(punishItems());
+}
 function calcNew(){
-  const S=C.calc;S.token++;const tok=S.token;
-  const pool=poolItems();
+  const S=C.calc;S.token++;const tok=S.token,mode=C.prog.calc.mode;
+  clearTimers();
+  const pool=modePool(mode);
   if(!pool.length){S.phase='empty';render();return;}
   const recent=new Set(S.recent||[]);
-  const cand=pool.filter(x=>!recent.has(x.id));
-  const it=pick(cand.length?cand:pool);
-  S.recent=[it.id].concat(S.recent||[]).slice(0,Math.max(1,Math.min(20,pool.length-1)));
-  S.item=it;S.fen=it.fen;S.side=parseFen(it.fen).turn;
-  S.plies=2*C.prog.calc.lvl-1;
-  S.phase='think';S.line=[];S.fens=[it.fen];S.misses=0;S.peeks=0;
-  S.pv=null;S.pvEval=null;S.pvState='loading';S.result=null;S.graded=false;S.pending=false;S.replay=null;
-  clearTimeout(S.gt);
-  setBoard(it.fen,{flip:S.side==='b',hide:false,labels:true});
-  say('Calculate '+C.prog.calc.lvl+' move'+(C.prog.calc.lvl>1?'s':'')+' ahead. '+(S.side==='w'?'White':'Black')+' to move.','info');
-  render();
+  let cand=shuffle(pool.filter(x=>!recent.has(x.id)));if(!cand.length)cand=shuffle(pool);
+  S.phase='loading';render();say('Finding a position…','info');
+  const start=(it,res)=>{
+    S.recent=[it.id].concat(S.recent||[]).slice(0,40);
+    S.item=it;S.fen=it.fen;S.side=parseFen(it.fen).turn;S.mode=mode;
+    S.plies=mode==='quiet'?QUIET_PLIES:2*C.prog.calc.lvl-1;
+    S.phase='think';S.line=[];S.fens=[it.fen];S.misses=0;S.peeks=0;
+    S.root=res;S.result=null;S.judge=null;S.replay=null;
+    setBoard(it.fen,{flip:S.side==='b',hide:false,labels:true});
+    say((S.side==='w'?'White':'Black')+' to move.','info');
+    render();
+  };
   coachWaitForEngine(()=>{
     if(!C.active||C.calc.token!==tok)return;
-    if(!(SF&&SF_READY&&!SF_FAILED)){S.pvState='none';if(S.pending)gradeCalc();return;}
-    sfAnalyzePositionFresh(it.fen,14,res=>{
-      if(!C.active||C.calc.token!==tok)return;
-      if(!res){S.pvState='none';if(S.pending)gradeCalc();return;}
-      S.pv=walkLine(it.fen,(res.info&&res.info.pv&&res.info.pv.length)?res.info.pv:[res.best]);
-      S.pvEval=whiteEvalToSide(infoWhiteEval(it.fen,res.info),S.side);
-      S.pvState='ready';
-      if(S.pending)gradeCalc();
-    });
+    const on=!!(SF&&SF_READY&&!SF_FAILED);
+    let i=0;
+    (function next(){
+      let it=cand[i++];
+      if(!on){it=cand.find(x=>x.kind!=='punish');if(it)start(it,null);else{S.phase='empty';render();}return;}
+      sfAnalyzePositionFresh(it.fen,14,res=>{
+        if(!C.active||C.calc.token!==tok)return;
+        if(it.kind==='punish'&&i<Math.min(8,cand.length)&&!(res&&FORCING.test(sanFull(it.fen,res.best))))return next();
+        if(it.kind==='punish'&&!(res&&FORCING.test(sanFull(it.fen,res.best))))it=cand.find(x=>x.kind!=='punish')||it;
+        start(it,it===cand[i-1]?res:null);
+      });
+    })();
   });
 }
 function calcHide(){
@@ -306,51 +334,65 @@ function calcUndo(){
 function calcCommit(){
   const S=C.calc;if(S.phase!=='enter'||!S.line.length)return;
   S.phase='done';hidePieces(false);SEL=null;drawBoard();
-  if(S.pvState==='loading'){
-    S.pending=true;say('Checking your line with Stockfish…','info');render();
-    S.gt=setTimeout(()=>{if(S.pending){S.pvState='none';gradeCalc();}},9000);
-    return;
-  }
   gradeCalc();
 }
-function assessFirst(S,u,best,cb){
-  if(!best){cb({kind:'unknown'});return;}
-  if(u===best){cb({kind:'best'});return;}
-  if(S.pvState==='ready'&&S.pvEval!=null&&SF&&SF_READY&&!SF_FAILED){
-    sfAnalyzePlayedMoveFresh(S.fen,u,12,res=>{
-      if(!res||!res.info){cb({kind:'differs'});return;}
-      const mine=whiteEvalToSide(infoWhiteEval(S.fen,res.info),S.side);
-      if(mine==null){cb({kind:'differs'});return;}
-      const diff=S.pvEval-mine;
-      cb(diff<=0.35?{kind:'equal',mine,diff}:{kind:'worse',mine,diff});
-    });
-    return;
-  }
-  cb({kind:'differs'});
-}
 function evTxt(v){if(v==null)return'?';if(Math.abs(v)>=99)return v>0?'mate for you':'mate against you';return(v>=0?'+':'')+v.toFixed(1);}
+const TOL=0.5; // pawns a move may give up and still count
+const clampEv=v=>Math.max(-10,Math.min(10,v));
+// Judge every ply on its own: is it close to the best move for whoever is
+// moving? Equally good moves pass; the engine's exact line is not required.
 function gradeCalc(){
-  const S=C.calc;if(S.graded)return;S.graded=true;S.pending=false;clearTimeout(S.gt);
-  const tok=S.token,T=S.plies;
-  const user=walkLine(S.fen,S.line);
-  const pv=S.pv?walkLine(S.fen,S.pv.ucis.slice(0,T)):null;
-  const best=(pv&&pv.ucis[0])||S.item.bestUci||null;
-  let matched=0;
-  if(pv){for(let i=0;i<Math.min(user.ucis.length,pv.ucis.length);i++){if(user.ucis[i]===pv.ucis[i])matched++;else break;}}
-  else if(best&&user.ucis[0]===best)matched=1;
-  assessFirst(S,user.ucis[0],best,a=>{
-    if(!C.active||C.calc.token!==tok)return;
-    const firstOk=a.kind==='best'||a.kind==='equal';
-    const full=pv?Math.min(T,pv.ucis.length):1;
-    // Without a Stockfish line only the first move can be checked, so the best verdict is 'good'.
-    const verdict=(pv&&firstOk&&matched>=full&&user.ucis.length>=full)?'perfect':(firstOk?'good':'miss');
-    S.result={verdict,a,user,pv,best,matched,full};
-    const P=C.prog.calc;P.log.push({l:P.lvl,v:verdict,m:S.misses,p:S.peeks,t:Date.now()});P.log=P.log.slice(-40);saveProg();
+  const S=C.calc,tok=S.token,user=walkLine(S.fen,S.line);
+  const alive=()=>C.active&&C.calc.token===tok;
+  const marks=[];let rootPv=null,endEv=null;
+  const finish=()=>{
+    const bad=marks.findIndex(m=>m&&!m.ok);
+    const graded=marks.length===user.ucis.length&&marks.every(m=>m);
+    const complete=user.ucis.length>=S.plies||!legalMoves(user.fens[user.fens.length-1]).length;
+    const verdict=!graded&&bad<0?'ungraded':bad===0?'miss':(bad<0&&complete)?'perfect':'good';
+    S.result={verdict,user,marks,bad,pv:rootPv,endEv,complete};
+    if(verdict!=='ungraded'){const P=C.prog.calc;P.log.push({l:S.mode==='quiet'?2:P.lvl,md:S.mode,v:verdict,m:S.misses,p:S.peeks,t:Date.now()});P.log=P.log.slice(-200);saveProg();}
     setBoard(S.fen,{flip:S.side==='b',hide:false,labels:true});
-    const msg=verdict==='perfect'?'Perfect line — matched Stockfish.':verdict==='good'?'Right idea (first move holds), but the line diverged.':'First move did not hold up.';
-    say(msg,verdict==='miss'?'bad':'ok');
+    say(verdict==='perfect'?'Every move holds up.':verdict==='good'?(bad<0?'Good so far, but the line stopped short.':'Check move '+(bad+1)+' of your line.'):verdict==='miss'?'The first move does not hold up.':'Engine unavailable — not graded.',verdict==='miss'?'bad':'info');
     render();
-  });
+  };
+  if(!(SF&&SF_READY&&!SF_FAILED)){finish();return;}
+  const score=(fen,res)=>{const v=res&&whiteEvalToSide(infoWhiteEval(fen,res.info),parseFen(fen).turn);return v==null?null:clampEv(v);};
+  const step=i=>{
+    if(!alive())return;
+    if(i>=user.ucis.length){
+      const end=user.fens[user.fens.length-1];
+      const done=v=>{endEv=v;finish();};
+      if(!legalMoves(end).length){done(inCheck(end,parseFen(end).turn)?(parseFen(end).turn===S.side?-10:10):0);return;}
+      sfAnalyzePositionFresh(end,14,r=>{if(!alive())return;const v=score(end,r);done(v==null?null:(parseFen(end).turn===S.side?v:-v));});
+      return;
+    }
+    const fen=user.fens[i],u=user.ucis[i];
+    const withBest=res=>{
+      if(!alive())return;
+      const best=score(fen,res);
+      if(best==null){marks[i]=null;step(i+1);return;}
+      if(i===0)rootPv=walkLine(fen,(res.info.pv&&res.info.pv.length?res.info.pv:[res.best]).slice(0,S.plies));
+      const bestSan=sanFull(fen,res.best);
+      if(u===res.best){marks[i]={ok:true,bestSan};step(i+1);return;}
+      sfAnalyzePlayedMoveFresh(fen,u,14,r=>{
+        if(!alive())return;
+        const mine=score(fen,r);
+        marks[i]=mine==null?null:{ok:best-mine<=TOL,bestSan,loss:best-mine};
+        step(i+1);
+      });
+    };
+    if(i===0&&S.root)withBest(S.root);else sfAnalyzePositionFresh(fen,14,withBest);
+  };
+  say('Checking each move with Stockfish…','info');render();
+  step(0);
+}
+function calcJudge(k){const S=C.calc;if(S.result&&S.result.endEv!=null&&S.judge==null){S.judge=k;render();}}
+function slipTrend(){
+  const log=C.prog.calc.log;if(!log.length)return'';
+  const avg=a=>(a.reduce((n,x)=>n+(x.m||0),0)/a.length).toFixed(1);
+  const now=log.slice(-10),before=log.slice(-20,-10);
+  return'<div class="cxnote">Slips per position, last '+now.length+': <b>'+avg(now)+'</b>'+(before.length?' · '+before.length+' before that: '+avg(before):'')+'</div>';
 }
 function calcReplay(which,i){
   const S=C.calc;if(!S.result)return;
@@ -361,8 +403,8 @@ function calcReplay(which,i){
   drawBoard();render();
 }
 function calcAdvice(){
-  const P=C.prog.calc,here=P.log.filter(x=>x.l===P.lvl).slice(-6);
-  if(here.length<4)return'';
+  const P=C.prog.calc,here=P.log.filter(x=>x.l===P.lvl&&x.md==='forcing').slice(-6);
+  if(P.mode!=='forcing'||here.length<4)return'';
   const good=here.filter(x=>x.v!=='miss').length,perf=here.filter(x=>x.v==='perfect').length;
   if(perf>=4&&P.lvl<6)return'You are cruising at this depth — try '+(P.lvl+1)+' moves.';
   if(good<=1&&P.lvl>2)return'Rough stretch — drop to '+(P.lvl-1)+' moves and rebuild.';
@@ -370,15 +412,18 @@ function calcAdvice(){
 }
 function renderCalc(){
   const S=C.calc,P=C.prog.calc;let h='';
-  h+='<div class="cxrow">'+[2,3,4,5,6].map(n=>'<button class="skb'+(P.lvl===n?' on':'')+'" onclick="calcUI(\'lvl\','+n+')">'+n+' mv</button>').join('')+'</div>';
-  const here=P.log.filter(x=>x.l===P.lvl).slice(-10);
-  h+='<div class="cxnote">Depth = your moves in the line (you plus their replies). Last '+here.length+' at this depth: <b>'+here.filter(x=>x.v==='perfect').length+' perfect</b> · '+here.filter(x=>x.v==='good').length+' partial · '+here.filter(x=>x.v==='miss').length+' missed.'+(calcAdvice()?' <b>'+calcAdvice()+'</b>':'')+'</div>';
+  const q=P.mode==='quiet';
+  h+='<div class="cxrow">'+[['forcing','Forcing'],['quiet','Quiet']].map(m=>'<button class="skb'+(P.mode===m[0]?' on':'')+'" onclick="calcUI(\'cmode\',\''+m[0]+'\')">'+m[1]+'</button>').join('')+'</div>';
+  if(!q)h+='<div class="cxrow">'+[2,3,4,5,6].map(n=>'<button class="skb'+(P.lvl===n?' on':'')+'" onclick="calcUI(\'lvl\','+n+')">'+n+' mv</button>').join('')+'</div>';
+  const here=P.log.filter(x=>x.md===P.mode&&(q||x.l===P.lvl)).slice(-10);
+  h+='<div class="cxnote">'+(q?'Look 2 moves ahead, then judge the position.':'Follow the checks, captures and threats.')+' Last '+here.length+': <b>'+here.filter(x=>x.v==='perfect').length+' clean</b> · '+here.filter(x=>x.v==='good').length+' partial · '+here.filter(x=>x.v==='miss').length+' missed.</div>'+slipTrend();
+  if(S.phase==='loading')return h+'<div class="cxnote">Finding a position…</div>';
   if(S.phase==='empty')return h+'<div class="cxnote">No positions are bundled in this build.</div>';
   if(S.phase==='idle')return h+'<button class="cb p" style="width:100%" onclick="calcUI(\'new\')">▶ Start</button>';
   const it=S.item,sideName=S.side==='w'?'White':'Black';
   if(S.phase==='think'){
     h+='<div class="cxq"><b>'+escHtml(it.title||'Position')+'</b> · '+sideName+' to move.</div>';
-    h+='<div class="cxnote">Calculate '+P.lvl+' move'+(P.lvl>1?'s':'')+' for '+sideName+' — '+S.plies+' plies counting their replies. Look for checks, captures, threats. When you have a line, hide the board and enter it.</div>';
+    h+='<div class="cxnote">Enter '+S.plies+' moves in total, yours and theirs. When you have a line, hide the board.</div>';
     h+='<div class="cxrow"><button class="cb p" onclick="calcUI(\'hide\')">🙈 Hide board &amp; enter line</button><button class="cb" onclick="calcUI(\'new\')">Skip</button></div>';
     return h;
   }
@@ -392,16 +437,22 @@ function renderCalc(){
   }
   if(S.phase==='done'){
     const R=S.result;
-    if(!R)return h+'<div class="cxnote">Checking your line with Stockfish…</div>';
-    const colorFor=(i)=>R.pv&&i<R.pv.ucis.length&&R.user.ucis[i]===R.pv.ucis[i]?'ok':'no';
-    const mine=R.user.sans.map((s,i)=>'<span class="'+colorFor(i)+'">'+escHtml(s)+'</span>').join(' ');
-    h+='<div class="cxq"><b>'+(R.verdict==='perfect'?'✓ Perfect':R.verdict==='good'?'◐ Right idea':'✗ Missed')+'</b>'+(R.pv?' · matched '+R.matched+' of '+R.full+' plies':'')+'</div>';
-    h+='<div class="cxnote">Your line (<span class="ok">green</span> = matches Stockfish)</div><div class="cxline">'+mine+'</div>';
-    if(R.pv){h+='<div class="cxnote">Stockfish\'s line ('+evTxt(S.pvEval)+' for '+(S.side==='w'?'White':'Black')+')</div><div class="cxline">'+escHtml(fmtLine(S.fen,R.pv.sans))+'</div>';}
-    else if(S.item.bestSan){h+='<div class="cxnote">Saved best first move: <b>'+escHtml(S.item.bestSan)+'</b> (Stockfish unavailable, so the full line could not be checked).</div>';}
-    if(R.a.kind==='equal')h+='<div class="cxnote">Your first move differs from the engine\'s but evaluates about as well ('+evTxt(R.a.mine)+').</div>';
-    if(R.a.kind==='worse')h+='<div class="cxnote">Your first move evaluates at '+evTxt(R.a.mine)+' vs '+evTxt(S.pvEval)+' for the best — a real loss.</div>';
-    if(R.a.kind==='differs')h+='<div class="cxnote">Your first move is not the saved/engine move; I could not verify it live.</div>';
+    if(!R)return h+'<div class="cxnote">Checking each move with Stockfish…</div>';
+    const mine=R.user.sans.map((s,i)=>{const m=R.marks[i];return'<span class="'+(!m?'dim':m.ok?'ok':'no')+'">'+escHtml(s)+'</span>';}).join(' ');
+    const showLine='<div class="cxnote">Your line (<span class="ok">green</span> = holds up, <span class="no">red</span> = gives something away)</div><div class="cxline">'+mine+'</div>';
+    const choices=[['better','Better'],['equal','About equal'],['worse','Worse']];
+    // Quiet mode: judge the final position before anything is revealed.
+    if(S.mode==='quiet'&&R.endEv!=null&&S.judge==null){
+      h+='<div class="cxq"><b>After your line, how do you stand?</b></div><div class="cxline">'+escHtml(fmtLine(S.fen,R.user.sans))+'</div>';
+      return h+'<div class="cxrow">'+choices.map(c=>'<button class="cb" onclick="calcUI(\'judge\',\''+c[0]+'\')">'+c[1]+'</button>').join('')+'</div>';
+    }
+    h+='<div class="cxq"><b>'+({perfect:'✓ Clean line',good:'◐ Partly right',miss:'✗ Missed',ungraded:'Not graded'})[R.verdict]+'</b></div>'+showLine;
+    R.marks.forEach((m,i)=>{if(m&&!m.ok)h+='<div class="cxnote">'+escHtml(R.user.sans[i])+(i%2?' is not their best reply':' gives up about '+m.loss.toFixed(1))+'. Better: <b>'+escHtml(m.bestSan)+'</b>.</div>';});
+    if(R.pv)h+='<div class="cxnote">One engine line</div><div class="cxline">'+escHtml(fmtLine(S.fen,R.pv.sans))+'</div>';
+    if(S.judge){
+      const truth=R.endEv>0.7?'better':R.endEv<-0.7?'worse':'equal';
+      h+='<div class="cxnote">Your judgment: <b>'+(S.judge===truth?'correct':'off')+'</b>. Stockfish has the end position at '+evTxt(R.endEv)+' for you.</div>';
+    }
     h+='<div class="cxnote">Visualization slips: <b>'+S.misses+'</b> · Peeks: '+S.peeks+'.</div>';
     if(S.item.note)h+='<div class="cxnote">'+escHtml(S.item.note)+'</div>';
     if(S.item.explanation)h+='<div class="cxnote"><b>The idea:</b> '+escHtml(S.item.explanation)+'</div>';
@@ -720,7 +771,7 @@ function render(){
   h+=C.sub==='calc'?renderCalc():C.sub==='vis'?renderVis():C.sub==='not'?renderNot():renderBlind();
   body.innerHTML=h;
   const sc=el('calcscore');
-  if(sc)sc.textContent=C.sub==='calc'?C.prog.calc.lvl+'-move lines':C.sub==='vis'?C.prog.vis.lvl+' plies':C.sub==='not'?'notation':'blindfold';
+  if(sc)sc.textContent=C.sub==='calc'?(C.prog.calc.mode==='quiet'?'quiet':C.prog.calc.lvl+'-move lines'):C.sub==='vis'?C.prog.vis.lvl+' plies':C.sub==='not'?'notation':'blindfold';
 }
 function enterSub(k){
   clearTimers();
@@ -738,6 +789,8 @@ G.calcUI=function(a,x){
     case 'sub':enterSub(x);break;
     case 'lvl':C.prog.calc.lvl=x;saveProg();calcNew();break;
     case 'new':calcNew();break;
+    case 'cmode':C.prog.calc.mode=x;saveProg();calcNew();break;
+    case 'judge':calcJudge(x);break;
     case 'hide':calcHide();break;
     case 'commit':calcCommit();break;
     case 'undo':calcUndo();break;
