@@ -268,7 +268,7 @@ function calcNew(){
     S.recent=[it.id].concat(S.recent||[]).slice(0,40);
     S.item=it;S.fen=it.fen;S.side=parseFen(it.fen).turn;S.mode=mode;
     S.plies=mode==='quiet'?QUIET_PLIES:2*C.prog.calc.lvl-1;
-    S.phase='think';S.line=[];S.fens=[it.fen];S.misses=0;S.peeks=0;
+    S.phase='enter';S.line=[];S.fens=[it.fen];S.misses=0;S.peeks=0;
     S.root=res;S.result=null;S.judge=null;S.replay=null;
     setBoard(it.fen,{flip:S.side==='b',hide:false,labels:true});
     say((S.side==='w'?'White':'Black')+' to move.','info');
@@ -289,17 +289,6 @@ function calcNew(){
       });
     })();
   });
-}
-function calcHide(){
-  const S=C.calc;if(S.phase!=='think')return;
-  S.phase='enter';SEL=null;hidePieces(true);drawBoard();
-  say('Board hidden. Tap the piece, then its square — the board will not move.','info');
-  render();
-}
-function calcPeek(){
-  const S=C.calc;if(S.phase!=='enter')return;
-  S.peeks++;hidePieces(false);render();
-  later(()=>{if(C.calc.phase==='enter'){hidePieces(true);}},2500);
 }
 function calcTap(rank,file){
   const S=C.calc;if(S.phase!=='enter'||S.line.length>=S.plies)return;
@@ -421,18 +410,14 @@ function renderCalc(){
   if(S.phase==='empty')return h+'<div class="cxnote">No positions are bundled in this build.</div>';
   if(S.phase==='idle')return h+'<button class="cb p" style="width:100%" onclick="calcUI(\'new\')">▶ Start</button>';
   const it=S.item,sideName=S.side==='w'?'White':'Black';
-  if(S.phase==='think'){
-    h+='<div class="cxq"><b>'+escHtml(it.title||'Position')+'</b> · '+sideName+' to move.</div>';
-    h+='<div class="cxnote">Enter '+S.plies+' moves in total, yours and theirs. When you have a line, hide the board.</div>';
-    h+='<div class="cxrow"><button class="cb p" onclick="calcUI(\'hide\')">🙈 Hide board &amp; enter line</button><button class="cb" onclick="calcUI(\'new\')">Skip</button></div>';
-    return h;
-  }
   if(S.phase==='enter'){
     const san=walkLine(S.fen,S.line).sans;
+    h+='<div class="cxq"><b>'+escHtml(it.title||'Position')+'</b> · '+sideName+' to move.</div>';
+    h+='<div class="cxnote">Work out '+S.plies+' moves in total, yours and theirs, then tap them in. The pieces stay put.</div>';
     h+='<div class="cxq"><b>Ply '+Math.min(S.line.length+1,S.plies)+' of '+S.plies+'</b> · '+(S.line.length%2?'their reply':'your move')+'</div>';
     h+='<div class="cxline">'+(san.length?escHtml(fmtLine(S.fen,san)):'<span class="dim">Tap a square to start…</span>')+'</div>';
-    h+='<div class="cxnote">Slips so far: <b>'+S.misses+'</b> · Peeks: '+S.peeks+'. Castle by moving the king two squares.</div>';
-    h+='<div class="cxrow"><button class="cb p" onclick="calcUI(\'commit\')"'+(S.line.length?'':' disabled')+'>✓ Commit line</button><button class="cb" onclick="calcUI(\'undo\')">↩ Undo</button><button class="cb" onclick="calcUI(\'peek\')">👁 Peek (start)</button></div>';
+    h+='<div class="cxnote">Slips so far: <b>'+S.misses+'</b>. Castle by moving the king two squares.</div>';
+    h+='<div class="cxrow"><button class="cb p" onclick="calcUI(\'commit\')"'+(S.line.length?'':' disabled')+'>✓ Commit line</button><button class="cb" onclick="calcUI(\'undo\')">↩ Undo</button><button class="cb" onclick="calcUI(\'new\')">Skip</button></div>';
     return h;
   }
   if(S.phase==='done'){
@@ -453,7 +438,7 @@ function renderCalc(){
       const truth=R.endEv>0.7?'better':R.endEv<-0.7?'worse':'equal';
       h+='<div class="cxnote">Your judgment: <b>'+(S.judge===truth?'correct':'off')+'</b>. Stockfish has the end position at '+evTxt(R.endEv)+' for you.</div>';
     }
-    h+='<div class="cxnote">Visualization slips: <b>'+S.misses+'</b> · Peeks: '+S.peeks+'.</div>';
+    h+='<div class="cxnote">Visualization slips: <b>'+S.misses+'</b>.</div>';
     if(S.item.note)h+='<div class="cxnote">'+escHtml(S.item.note)+'</div>';
     if(S.item.explanation)h+='<div class="cxnote"><b>The idea:</b> '+escHtml(S.item.explanation)+'</div>';
     const rp=S.replay;
@@ -778,7 +763,7 @@ function enterSub(k){
   C.calc.token++;C.vis.token++;
   if(C.blind.on&&k!=='blind'){C.blind.on=false;C.blind.token++;}
   C.sub=k;SEL=null;LDOTS=[];
-  if(k==='calc'){C.calc.phase='idle';setBoard(INIT,{flip:false,hide:false,labels:true});say('Calculate: think, hide the board, then enter the whole line.','info');}
+  if(k==='calc'){C.calc.phase='idle';setBoard(INIT,{flip:false,hide:false,labels:true});say('Calculate: work out the line, then tap it in. The pieces stay put.','info');}
   if(k==='vis'){C.vis.phase='idle';setBoard(INIT,{flip:false,hide:false,labels:true});say('Visualize: study, hide, follow the moves in your head, answer questions.','info');}
   if(k==='not'){C.not.phase='idle';setBoard(C.not.type==='sq'?EMPTY_FEN:INIT,{flip:false,hide:false,labels:C.not.type!=='sq'||C.not.labels});say('Notation trainer.','info');}
   if(k==='blind'){C.blind.done=false;setBoard(INIT,{flip:false,hide:false,labels:true});say('Blindfold: play a whole game without seeing the board.','info');}
@@ -791,10 +776,8 @@ G.calcUI=function(a,x){
     case 'new':calcNew();break;
     case 'cmode':C.prog.calc.mode=x;saveProg();calcNew();break;
     case 'judge':calcJudge(x);break;
-    case 'hide':calcHide();break;
     case 'commit':calcCommit();break;
     case 'undo':calcUndo();break;
-    case 'peek':calcPeek();break;
     case 'rp':calcReplay(x,0);break;
     case 'step':{const S=C.calc;if(S.replay)calcReplay(S.replay.which,S.replay.i+x);}break;
     case 'vlvl':C.prog.vis.lvl=x;saveProg();visNew();break;
