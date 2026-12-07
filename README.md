@@ -5,6 +5,7 @@
 - Forcing: positions opening with a check or capture, including "punish the mistake" positions from your blunders.
 - Quiet: 3 plies, then judge better / equal / worse.
 - Slips per position tracked over time.
+- Calculate no longer hides the board; the starting position stays visible while you enter your line.
 
 ## New in V2.35 — Calc tab (calculation, visualization, notation, blindfold)
 
