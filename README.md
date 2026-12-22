@@ -1,4 +1,24 @@
-# ChessTool V2.37
+# ChessTool V2.38
+
+## New in V2.38 — Study tab: flashcards + spaced repetition
+- New **Study** nav tab. Pick a scope to explore (All 1.e4, Italian only,
+  vs Sicilian / Caro-Kann / French, Scandinavian, Petrov/Philidor,
+  Pirc/Modern/Alekhine/Owen, Caro-Kann Black, Slav Black, All lines) or
+  pick one line to master it.
+- Three flashcard types from existing data: theme cards (goal / breaks /
+  piece map / opponent's plan / trigger / mistake, board shows the plan
+  position), quiz cards (the plan questions), and move-recall cards
+  (your repertoire move at each position, Chessable-style).
+- Spaced repetition in localStorage (`chesstool_srs_v1`): grade
+  Again / Hard / Good / Easy after revealing. Again returns in ~10 minutes
+  (and requeues in the session); new cards start at 1d / 3d / 7d for
+  Hard / Good / Easy, then intervals scale by ease. Sessions are capped
+  at 30 cards, due cards first, then new. Quiz cards auto-grade
+  (correct = Good, wrong = Again) with override buttons.
+- "Practice this scope/line in Train" hands the selection to the Train
+  tab and starts a session (single line = opponent follows only that line).
+- Train tab quick buttons fixed/extended: All 1.e4, Italian only,
+  Caro-Kann + Slav, All.
 
 ## New in V2.37 — Middlegame plans: the 1.e4 blueprint pack
 18 new entries in `data/plans.js` (PLAN_DB 25 → 43), weighted to White 1.e4.
