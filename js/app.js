@@ -730,6 +730,8 @@ function drawBoard(){
       }
 
       if(p)sq.insertAdjacentHTML('afterbegin',PSV[p]||'');
+      if(vf===0)sq.insertAdjacentHTML('beforeend','<span class="crd crd-r">'+(rank+1)+'</span>');
+      if(vr===7)sq.insertAdjacentHTML('beforeend','<span class="crd crd-f">'+'abcdefgh'[file]+'</span>');
       if(SEL&&SEL.r===rank&&SEL.f===file)sq.classList.add('sel');
       const dot=LDOTS.find(d=>d.r===rank&&d.f===file);
       if(dot){sq.classList.add(p?'cap':'dot');}
@@ -792,7 +794,7 @@ function renderStudy(){
   el.innerHTML='';
   if(MODE!=='drill')return;
   if(!SESSION_STARTED){
-    el.innerHTML='<span class="tlbl">Choose your English/Caro lines and press Start Session. Opening answers stay hidden; Hint reveals them.</span>';
+    el.innerHTML='<span class="tlbl">Choose your lines and press Start Session. Opening answers stay hidden; Hint reveals them.</span>';
     return;
   }
   if(STUDY_PHASE==='middlegame'){
@@ -891,20 +893,45 @@ function handlePracticeMove(uci){
 }
 
 // ─── LINE SELECTION / SESSION START ──────────────────────────────────────────
+const OPEN_GROUPS=new Set();
 function buildLineSelector(){
   const el=document.getElementById('linesel');el.innerHTML='';
   const grps={};
   DLINES.forEach(l=>{(grps[l.group]=grps[l.group]||[]).push(l);});
   for(const[g,ls]of Object.entries(grps)){
-    const lbl=document.createElement('div');lbl.className='glbl';lbl.textContent=g;el.appendChild(lbl);
+    const box=document.createElement('details');box.className='lgroup';box.open=OPEN_GROUPS.has(g);
+    box.ontoggle=()=>{box.open?OPEN_GROUPS.add(g):OPEN_GROUPS.delete(g);};
+    const sum=document.createElement('summary');
+    const all=document.createElement('input');all.type='checkbox';all.setAttribute('aria-label','Select all '+g);
+    const name=document.createElement('span');name.className='lgname';name.textContent=g;
+    const num=document.createElement('span');num.className='lgcount';
+    sum.append(all,name,num);box.appendChild(sum);
+    const boxes=[];
+    const sync=()=>{
+      const n=ls.filter(l=>SEL_LINES.has(l.id)).length;
+      all.checked=n===ls.length;all.indeterminate=n>0&&n<ls.length;
+      num.textContent=n+'/'+ls.length;box.classList.toggle('on',n>0);
+      boxes.forEach(([cb,chip,id])=>{cb.checked=SEL_LINES.has(id);chip.classList.toggle('on',cb.checked);});
+    };
+    all.onclick=e=>e.stopPropagation();
+    all.onchange=()=>{ls.forEach(l=>all.checked?SEL_LINES.add(l.id):SEL_LINES.delete(l.id));sync();};
     ls.forEach(l=>{
-      const chip=document.createElement('label');chip.className='lchip'+(SEL_LINES.has(l.id)?' on':'');
-      const cb=document.createElement('input');cb.type='checkbox';cb.checked=SEL_LINES.has(l.id);
-      cb.onchange=()=>{if(cb.checked){SEL_LINES.add(l.id);chip.classList.add('on');}else{SEL_LINES.delete(l.id);chip.classList.remove('on');}};
-      chip.appendChild(cb);const sp=document.createElement('span');sp.textContent=l.label;chip.appendChild(sp);el.appendChild(chip);
+      const chip=document.createElement('label');chip.className='lchip';
+      const cb=document.createElement('input');cb.type='checkbox';
+      cb.onchange=()=>{cb.checked?SEL_LINES.add(l.id):SEL_LINES.delete(l.id);sync();};
+      const sp=document.createElement('span');sp.textContent=l.label;
+      chip.append(cb,sp);box.appendChild(chip);boxes.push([cb,chip,l.id]);
     });
+    sync();el.appendChild(box);
   }
 }
+
+function toggleMore(force){
+  const nav=document.getElementById('mainnav');
+  const open=nav.classList.toggle('open',force);
+  document.getElementById('morebtn').setAttribute('aria-expanded',String(open));
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#mainnav'))toggleMore(false);});
 
 function selectLineFamily(which){
   SEL_LINES.clear();
@@ -930,6 +957,12 @@ function midSkillLevel(){
   return MID_RATING<=1400?4:MID_RATING<=1600?8:MID_RATING<=1800?12:16;
 }
 
+function setStartButton(running){
+  const b=document.getElementById('randbtn');
+  b.textContent=running?'↻ New Session':'▶ Start Session';
+  b.classList.toggle('p',!running);
+}
+
 function startRandom(){
   initSF();
   const avail=DLINES.filter(l=>SEL_LINES.has(l.id));
@@ -941,7 +974,8 @@ function startRandom(){
   FLIPPED=SESSION_COLOR==='black';
   fullReset();SESSION_STARTED=true; // fullReset clears board state only; restore session flag
   const family=SESSION_COLOR==='white'?'1.e4 / Italian as White':'Caro-Kann as Black';
-  const startMsg='TRAIN: '+family+' — opening opponent variations are randomized from your selected lines, then the session continues into middlegame training.';
+  const startMsg=family+'. Play your repertoire move.';
+  setStartButton(true);
   setStat(startMsg,'info');setCoach(startMsg);
   renderStudy();
   setTimeout(practiceAutoReply,350);
@@ -2371,7 +2405,7 @@ function drawMoveList(){
     const idx=i;m.onclick=()=>{FEN=HIST[idx+1];HIST=HIST.slice(0,idx+2);SANS=SANS.slice(0,idx+1);SEL=null;LDOTS=[];LF=null;LT=null;refreshPanel();drawBoard();drawMoveList();};
     el.appendChild(m);
   }
-  el.scrollTop=el.scrollHeight;
+  el.scrollTop=el.scrollHeight;el.scrollLeft=el.scrollWidth;
 }
 
 // ─── CONTROLS ────────────────────────────────────────────────────────────────
@@ -2428,7 +2462,9 @@ function setMode(mode){
   if(typeof calcLeave==='function')calcLeave();
   MISTAKE_REPLAY=null;PUZZLE=null;
   MODE=mode;BOT_ACTIVE=false;SEL=null;LDOTS=[];SESSION_STARTED=false;PRACTICE_LOCK=false;STUDY_PHASE='opening';STUDY_PLAN=null;MID_FEEDBACK='';MID_PRE_ANALYSIS=null;
-  document.querySelectorAll('.nb').forEach((b,i)=>b.classList.toggle('on',['drill','study','mistakes','bot','stats','puzzles','coach','calc'][i]===mode));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  document.getElementById('morebtn').classList.toggle('on',['study','mistakes','calc','stats'].includes(mode));
+  toggleMore(false);window.scrollTo(0,0);
   show('linecard',mode==='drill');
   show('studycard',mode==='study');
   show('expcard',mode==='drill'||mode==='mistakes');
@@ -2443,7 +2479,7 @@ function setMode(mode){
   show('calccard',mode==='calc');
   show('opcard',mode!=='calc');
   show('mvcard',mode!=='calc');
-  show('randbtn',mode==='drill');
+  show('randbtn',mode==='drill');setStartButton(false);
   show('newgamebtn',mode==='bot');
   show('revbtn',false);
   show('resignbtn',false);show('drawbtn',false);
@@ -3639,4 +3675,5 @@ renderMistakeTrends();
 drawBoard();
 refreshPanel();
 drawMoveList();
-setStat('TRAIN: choose lines and press Start Session.','info');setCoach('Choose English only, Caro-Kann + Slav, or All, then Start Session.');
+setMode('drill'); // shows Start Session on first load
+setCoach('Press Start Session, or pick lines below first.');
