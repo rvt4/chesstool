@@ -2,23 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ChessTool V2.38</title>
-<link rel="stylesheet" href="styles.css?v=2.38">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ChessTool V2.39</title>
+<link rel="stylesheet" href="styles.css?v=2.39">
 
 </head>
 <body>
 <header>
-  <div class="logo">♟ ChessTool <small>1.e4 / Italian · Caro-Kann · Slav · V2.38</small></div>
-  <nav>
-    <button class="nb on" onclick="setMode('drill')">Train</button>
-    <button class="nb" onclick="setMode('study')">Study</button>
-    <button class="nb" onclick="setMode('mistakes')">Mistake Drill</button>
-    <button class="nb" onclick="setMode('bot')">vs Bot</button>
-    <button class="nb" onclick="setMode('stats')">Stats</button>
-    <button class="nb" onclick="setMode('puzzles')">Puzzles</button>
-    <button class="nb" onclick="setMode('coach')">My Coach</button>
-    <button class="nb" onclick="setMode('calc')">Calc</button>
+  <div class="logo">♟ ChessTool <small>1.e4 / Italian · Caro-Kann · Slav · V2.39</small></div>
+  <nav id="mainnav">
+    <button class="nb on" data-mode="drill" onclick="setMode('drill')"><i aria-hidden="true">♟</i>Train</button>
+    <button class="nb" data-mode="bot" onclick="setMode('bot')"><i aria-hidden="true">♜</i>vs Bot</button>
+    <button class="nb" data-mode="puzzles" onclick="setMode('puzzles')"><i aria-hidden="true">✦</i>Puzzles</button>
+    <button class="nb" data-mode="coach" onclick="setMode('coach')"><i aria-hidden="true">★</i>Coach</button>
+    <div class="navmore">
+      <button class="nb" data-mode="study" onclick="setMode('study')"><i aria-hidden="true">▤</i>Study</button>
+      <button class="nb" data-mode="mistakes" onclick="setMode('mistakes')"><i aria-hidden="true">✕</i>Mistake Drill</button>
+      <button class="nb" data-mode="calc" onclick="setMode('calc')"><i aria-hidden="true">◎</i>Calc</button>
+      <button class="nb" data-mode="stats" onclick="setMode('stats')"><i aria-hidden="true">▥</i>Stats</button>
+    </div>
+    <button class="morebtn" id="morebtn" aria-expanded="false" onclick="toggleMore()"><i aria-hidden="true">☰</i>More</button>
   </nav>
 </header>
 <div class="app">
@@ -100,7 +103,7 @@
     <div class="card" id="midbotcard">
       <div class="ch">Middlegame Opponent</div>
       <div class="cb2">
-        <div style="font-size:.77rem;color:var(--muted);margin-bottom:7px">Approximate playing strength after the opening. Normal moves are sampled from strong engine candidates by rating; short forced mates and obvious tactics still get a conversion override. Your moves are checked by full-strength Stockfish.</div>
+        <div style="font-size:.77rem;color:var(--muted);margin-bottom:7px">Strength after the opening. Your moves are checked by full-strength Stockfish.</div>
         <div class="skrow">
           <button class="skb" id="ms0" onclick="setMidSkill(1400)">1400</button>
           <button class="skb on" id="ms1" onclick="setMidSkill(1600)">1600</button>
@@ -109,7 +112,7 @@
         </div>
       </div>
     </div>
-    <!-- study: flashcards + spaced repetition (V2.38) -->
+    <!-- study: flashcards + spaced repetition (V2.39) -->
     <div class="card hidden" id="studycard">
       <div class="ch"><span>Study · Flashcards</span><span id="studyscore" style="color:var(--acc);font-size:.8rem"></span></div>
       <div class="cb2">
@@ -262,7 +265,7 @@
 <script src="data/puzzles.js"></script>
 <script src="data/positional.js"></script>
 <script src="data/plans.js?v=2.37"></script>
-<script src="js/app.js?v=2.38"></script>
+<script src="js/app.js?v=2.39"></script>
 <script src="js/cmplan.js?v=1"></script>
 <script src="js/calc.js?v=3"></script>
 </body>

@@ -1,4 +1,11 @@
-# ChessTool V2.38
+# ChessTool V2.39
+
+## New in V2.39 — UI pass (mostly phone)
+- Bottom tab bar (Train, vs Bot, Puzzles, Coach, More) replaces the 8-button top nav.
+- Full-width board with coordinates inside the squares.
+- Start Session is visible on first load, full width, above the other controls.
+- Repertoire lines are grouped, collapsed, with a select-all box per group.
+- Move list is a single scrolling row.
 
 ## New in V2.38 — Study tab: flashcards + spaced repetition
 - New **Study** nav tab. Pick a scope to explore (All 1.e4, Italian only,
