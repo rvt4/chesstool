@@ -1,4 +1,25 @@
-# ChessTool V2.36
+# ChessTool V2.37
+
+## New in V2.37 — Middlegame plans: the 1.e4 blueprint pack
+18 new entries in `data/plans.js` (PLAN_DB 25 → 43), weighted to White 1.e4.
+Each teaches the pawn-structure plan: goal, breaks, piece map/worst piece,
+opponent's plan, the trigger for the break, and the typical mistake.
+- White Italian: Pianissimo d4 break, the b4/a4 queenside grab (Be3/Qe2 plugs
+  the a7–g1 diagonal before f2 hangs), quiet d3 vs Two Knights.
+- White vs Sicilian: Alapin isolated-d-pawn play (d5 break, Ne5 outpost),
+  Alapin vs …d6/…e6 big-center discipline.
+- White vs French: Advance Be2/Na3 squeeze (overprotect d4, then f4/g4),
+  Milner-Barry Gambit (spend the development lead on threats).
+- White vs Caro-Kann: Advance Short system (e5 wedge, c4/f4 breaks),
+  Classical/Karpov squeeze from White's side (prevent …c5).
+- White vs Scandinavian 3…Qa5 and 2…Nf6, Petrov (pressure e4/d5, Stafford
+  warnings), Philidor/Hanham squeeze, Pirc Classical (d5 + queenside roll),
+  Alekhine Modern (space without overextension).
+- Black Caro-Kann (3): Advance Tal wing attack (answer …c5 in the center),
+  Classical Karpov squeeze (…c5/…f6 freeing breaks), Exchange minority
+  attack (…Rab8, …b5-b4 vs c3).
+- Plan quiz now draws White 1.e4 plans 3× as often; repertoire blueprint
+  cards (`PLAN_LINE_MAP`) point at the new plans for e4/Caro lines.
 
 ## New in V2.36 — Forcing and Quiet calculation
 - Each move in your line (yours and theirs) is checked on its own; anything within 0.5 pawns of best passes.
