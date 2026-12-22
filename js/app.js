@@ -8,7 +8,11 @@ function renderPlanInfo(p){
   <div class="tagrow"><span class="tag">${p.side}</span><span class="tag">${p.eco}</span><span class="tag">plan-first training</span></div>`;
 }
 function startPlanQuiz(){
-  CURRENT_PLAN=PLAN_DB[Math.floor(Math.random()*PLAN_DB.length)];
+  // V2.37: bias the draw toward White 1.e4 plans (tag:'e4' or e4- id) —
+  // that is where Ryan asked for the work. Everything else still appears.
+  const pool=[];
+  for(const p of PLAN_DB){const w=(p.tag==='e4'||p.id.startsWith('e4-'))?3:1;for(let i=0;i<w;i++)pool.push(p);}
+  CURRENT_PLAN=pool[Math.floor(Math.random()*pool.length)];
   FEN=fenFromSans(CURRENT_PLAN.sans);HIST=[FEN];SANS=[];SEL=null;LDOTS=[];LF=null;LT=null;
   FLIPPED=CURRENT_PLAN.side==='Black';drawBoard();drawMoveList();
   document.getElementById('opname').textContent=CURRENT_PLAN.title;
@@ -941,14 +945,19 @@ function startRandom(){
 
 
 const PLAN_LINE_MAP={
-  'it-main':'e4-italian','it-2n':'e4-italian','it-hung':'e4-italian',
-  'e4-phil':'e4-open','e4-sic-nf6':'e4-alapin','e4-sic-d5':'e4-alapin',
-  'e4-fr':'e4-french','e4-ck':'e4-caro-white','e4-scandi':'e4-open',
-  'e4-pirc':'e4-pirc','e4-modern':'e4-pirc','e4-alekh':'e4-open',
-  'ck-cls':'ck-class','ck-cls2':'ck-class',
-  'ck-adv':'ck-adv','ck-tal':'ck-adv','ck-adv-nc3':'ck-adv','ck-panov':'ck-panov','ck-ex':'ck-exchange','ck-ex-nf3':'ck-exchange',
-  'ck-2k':'ck-two','ck-fan':'ck-fantasy','ck-hill':'ck-hill','ck-d3':'ck-d3',
-  'slav-main':'slav-bf5','slav-alt':'slav-bf5','slav-e3':'slav-bf5','slav-nc3':'slav-bf5','slav-ex':'ck-exchange'
+  'it-main':'it-pianissimo','it-2n':'it-2n-quiet','it-hung':'it-pianissimo','it-semi':'e4-italian',
+  'e4-phil':'philidor-hanham','philidor-lion':'philidor-hanham',
+  'e4-sic-nf6':'e4-alapin','e4-sic-d5':'sic-alapin-iqp','e4-sic-e6':'fr-advance-deep','e4-sic-d6':'sic-alapin-d6',
+  'e4-fr':'fr-milnerbarry','e4-fr-bd7':'fr-advance-deep','e4-ck':'ck-white-advance-short',
+  'e4-scandi':'scandi-qa5','e4-scandi-qa5':'scandi-qa5','e4-scandi-nf6':'scandi-nf6',
+  'e4-pirc':'e4-pirc','e4-modern':'e4-pirc','e4-alekh':'alekhine-modern','e4-alekh-bg4':'alekhine-modern',
+  'petrov-white':'petrov-cozio','petrov-stafford':'petrov-cozio',
+  'owens-main':'e4-open','owens-bd3':'e4-open',
+  'ck-cls':'ck-karpov-squeeze','ck-cls2':'ck-karpov-squeeze',
+  'ck-adv':'ck-adv','ck-tal':'ck-adv-tal','ck-adv-nc3':'ck-adv-tal','ck-panov':'ck-panov','ck-ex':'ck-ex-minority','ck-ex-nf3':'ck-ex-minority',
+  'ck-2k':'ck-two','ck-2k-d3':'ck-two','ck-fan':'ck-fantasy','ck-hill':'ck-hill','ck-hill-bb3':'ck-hill','ck-d3':'ck-d3',
+  'slav-main':'slav-bf5','slav-alt':'slav-bf5','slav-e3':'slav-bf5','slav-nc3':'slav-bf5','slav-semi':'slav-bf5',
+  'slav-ne5':'slav-bf5','slav-e3-qb3':'slav-bf5','slav-ex':'ck-exchange'
 };
 function historyFromSans(sans){
   const hist=[INIT];let fen=INIT;
