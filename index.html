@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ChessTool V2.39</title>
-<link rel="stylesheet" href="styles.css?v=2.39">
+<title>ChessTool V2.40</title>
+<link rel="stylesheet" href="styles.css?v=2.40">
 
 </head>
 <body>
 <header>
-  <div class="logo">♟ ChessTool <small>1.e4 / Italian · Caro-Kann · Slav · V2.39</small></div>
+  <div class="logo">♟ ChessTool <small>1.e4 / Italian · Caro-Kann · Slav · V2.40</small></div>
   <nav id="mainnav">
     <button class="nb on" data-mode="drill" onclick="setMode('drill')"><i aria-hidden="true">♟</i>Train</button>
     <button class="nb" data-mode="bot" onclick="setMode('bot')"><i aria-hidden="true">♜</i>vs Bot</button>
@@ -47,6 +47,7 @@
       <div class="playhudtop"><span id="hudopening">Starting Position</span><span id="hudeco"></span></div>
       <div id="hudmsg">Choose Train or vs Bot.</div>
     </div>
+    <div id="arrowkey" class="arrowkey hidden" aria-live="polite"></div>
     <div id="reviewdock" class="reviewdock hidden">
       <div class="reviewnav">
         <button class="cb" onclick="reviewStep(-1)">← Previous</button>
@@ -87,7 +88,7 @@
         <div class="familyquick">
           <button class="skb" onclick="selectLineFamily('alle4')">All 1.e4</button>
           <button class="skb" onclick="selectLineFamily('italian')">Italian only</button>
-          <button class="skb" onclick="selectLineFamily('caroslav')">Caro-Kann + Slav</button>
+          <button class="skb" onclick="selectLineFamily('caroslav')">All Black</button>
           <button class="skb" onclick="selectLineFamily('all')">All</button>
         </div>
         <div id="linesel"></div>
@@ -112,16 +113,18 @@
         </div>
       </div>
     </div>
-    <!-- study: flashcards + spaced repetition (V2.39) -->
+    <!-- study: flashcards + spaced repetition (V2.40) -->
     <div class="card hidden" id="studycard">
       <div class="ch"><span>Study · Flashcards</span><span id="studyscore" style="color:var(--acc);font-size:.8rem"></span></div>
       <div class="cb2">
+        <div id="studystats" class="studystats"></div>
+        <div id="studyhost"></div>
+        <details class="deckpick"><summary>Change deck</summary>
         <div class="glbl">Scope — explore a family</div>
         <div id="studyscopes" class="studyscopes"></div>
         <div class="glbl">Line — or master just one</div>
         <select id="studyline" class="studyselect" onchange="setStudyLine(this.value)"></select>
-        <div id="studystats" class="studystats"></div>
-        <div id="studyhost"></div>
+        </details>
         <div class="studybtnrow studypractice">
           <button class="cb" onclick="studyPracticeScope()">▶ Practice this scope in Train</button>
           <button class="cb hidden" id="studypracticeline" onclick="studyPracticeLine()">▶ Practice this line in Train</button>
@@ -258,14 +261,15 @@
   </div>
 </div>
 <script src="js/core.js"></script>
-<script src="data/repertoire.js"></script>
+<script src="data/repertoire.js?v=2.40"></script>
 <script src="data/slav.js"></script>
 <script src="data/repertoire_v233.js"></script>
 <script src="data/mygames.js"></script>
 <script src="data/puzzles.js"></script>
 <script src="data/positional.js"></script>
-<script src="data/plans.js?v=2.37"></script>
-<script src="js/app.js?v=2.39"></script>
+<script src="data/plans.js?v=2.40"></script>
+<script src="data/arrows.js?v=2.40"></script>
+<script src="js/app.js?v=2.40"></script>
 <script src="js/cmplan.js?v=1"></script>
 <script src="js/calc.js?v=3"></script>
 </body>

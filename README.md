@@ -1,4 +1,10 @@
-# ChessTool V2.39
+# ChessTool V2.40
+
+## New in V2.40 — Study visuals
+- Reveal now draws numbered arrows and key squares, with a plain-English summary. Switch between pawn moves, your pieces and their ideas (`data/arrows.js`).
+- Removed the English-as-White plans; added a plan for Black vs 1.c4 and a "vs c4 / London" deck.
+- "Caro-Kann + Slav" is now "All Black" so c4 and London lines are included.
+- Fixed plan text that didn't match its board (Alapin d4 centre, both Caro Classical squeeze plans).
 
 ## New in V2.39 — UI pass (mostly phone)
 - Bottom tab bar (Train, vs Bot, Puzzles, Coach, More) replaces the 8-button top nav.
