@@ -317,6 +317,6 @@ const DLINES=[
    sans:['d4','d5','Bf4','Nf6','e3','c5','c3','Nc6','Nd2','Qb6','Qb3','c4','Qxb6','axb6','Ngf3','Bf5']},
   {id:'london-solid',label:'London: solid …e6/…c5 vs 2.Nf3',group:'London System (Black)',color:'black',
    sans:['d4','d5','Nf3','Nf6','Bf4','e6','e3','c5','c3','Nc6','Nbd2','Be7','Bd3','O-O','O-O']},
-  {id:'english-caro',label:'English: Caro setup 1…c6/2…d5',group:'English (Black)',color:'black',
+  {id:'english-caro',label:'vs 1.c4: Caro setup …c6/…d5',group:'vs 1.c4 (Black)',color:'black',
    sans:['c4','c6','Nf3','d5','g3','Nf6','Bg2','Bf5','O-O','e6','d3','Be7']},
 ];
