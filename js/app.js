@@ -909,10 +909,14 @@ function buildLineSelector(){
 function selectLineFamily(which){
   SEL_LINES.clear();
   DLINES.forEach(l=>{
-    if(which==='all'||l.color===which)SEL_LINES.add(l.id);
+    if(which==='all')SEL_LINES.add(l.id);
+    else if(which==='alle4'||which==='white'){if(l.color==='white')SEL_LINES.add(l.id);}
+    else if(which==='italian'){if(l.id.startsWith('it-'))SEL_LINES.add(l.id);}
+    else if(which==='caroslav'||which==='black'){if(l.id.startsWith('ck-')||l.id.startsWith('slav-'))SEL_LINES.add(l.id);}
+    else if(l.color===which)SEL_LINES.add(l.id);
   });
   buildLineSelector();
-  const label=which==='white'?'1.e4 / Italian only':which==='black'?'Caro-Kann + Slav only':'all 1.e4 + Caro-Kann + Slav';
+  const label=(which==='alle4'||which==='white')?'all 1.e4 lines (White)':which==='italian'?'Italian lines only':(which==='caroslav'||which==='black')?'Caro-Kann + Slav lines':'all lines';
   setStat('Selected '+label+'. Press Start Session.','info');
   setCoach('Selected '+label+'.');
 }
@@ -2424,8 +2428,9 @@ function setMode(mode){
   if(typeof calcLeave==='function')calcLeave();
   MISTAKE_REPLAY=null;PUZZLE=null;
   MODE=mode;BOT_ACTIVE=false;SEL=null;LDOTS=[];SESSION_STARTED=false;PRACTICE_LOCK=false;STUDY_PHASE='opening';STUDY_PLAN=null;MID_FEEDBACK='';MID_PRE_ANALYSIS=null;
-  document.querySelectorAll('.nb').forEach((b,i)=>b.classList.toggle('on',['drill','mistakes','bot','stats','puzzles','coach','calc'][i]===mode));
+  document.querySelectorAll('.nb').forEach((b,i)=>b.classList.toggle('on',['drill','study','mistakes','bot','stats','puzzles','coach','calc'][i]===mode));
   show('linecard',mode==='drill');
+  show('studycard',mode==='study');
   show('expcard',mode==='drill'||mode==='mistakes');
   show('midbotcard',mode==='drill');
   show('botcard',mode==='bot');
@@ -2454,6 +2459,7 @@ function setMode(mode){
     const m='TRAIN: recall your opening, then continue directly into coached middlegame play. Wrong opening moves reset; middlegame errors are graded and retried.';
     setStat(m,'info');setCoach(m);
   }
+  if(mode==='study'){enterStudy();}
   if(mode==='mistakes'){
     initSF();MISTAKE_DRILL.items=buildMistakeDrillItems();MISTAKE_DRILL.index=0;MISTAKE_DRILL.solved=0;MISTAKE_DRILL.attempts=0;
     startMistakeDrillPosition(0);
@@ -3335,6 +3341,296 @@ function coachThreatAnswer(choice){
 }
 
 console.info('ChessTool V2.33 loaded: actionable AI coach + live reviewed-game puzzles');
+
+// ─── V2.38 STUDY: FLASHCARDS + SPACED REPETITION ─────────────────────────────
+// Reuses PLAN_DB blueprints + DLINES repertoire. Scope = explore a family;
+// single line = master one line (its mapped plan + its move cards).
+const SRS_KEY='chesstool_srs_v1';
+const STUDY_SESSION_CAP=30;
+const STUDY_FIELDS=[
+  ['goal','What is your main goal in this structure?'],
+  ['breaks','Which pawn breaks are you playing for?'],
+  ['pieces','Where do your pieces belong — and which is your worst piece to improve?'],
+  ['opp','What is your opponent trying to do?'],
+  ['trigger','What is the trigger to start your plan / break?'],
+  ['mistake','What is the common mistake to avoid here?']
+];
+const E4_PLAN_IDS=['e4-italian','e4-alapin','e4-french','e4-caro-white','e4-pirc','e4-open','it-pianissimo','it-b4','it-2n-quiet','sic-alapin-iqp','sic-alapin-d6','fr-advance-deep','fr-milnerbarry','ck-white-advance-short','ck-white-classical','scandi-qa5','scandi-nf6','petrov-cozio','philidor-hanham','pirc-classical','alekhine-modern'];
+const STUDY_SCOPES=[
+  {id:'alle4',label:'All 1.e4 (White)',lines:l=>l.color==='white',plans:p=>E4_PLAN_IDS.includes(p.id)},
+  {id:'italian',label:'Italian only',lines:l=>l.id.startsWith('it-'),plans:p=>['e4-italian','it-pianissimo','it-b4','it-2n-quiet'].includes(p.id)},
+  {id:'sicilian',label:'vs Sicilian',lines:l=>l.id.startsWith('e4-sic-'),plans:p=>['e4-alapin','sic-alapin-iqp','sic-alapin-d6'].includes(p.id)},
+  {id:'carowhite',label:'vs Caro-Kann (White)',lines:l=>l.id==='e4-ck',plans:p=>['e4-caro-white','ck-white-advance-short','ck-white-classical'].includes(p.id)},
+  {id:'french',label:'vs French',lines:l=>['e4-fr','e4-fr-bd7','e4-sic-e6'].includes(l.id),plans:p=>['e4-french','fr-advance-deep','fr-milnerbarry'].includes(p.id)},
+  {id:'scandi',label:'Scandinavian',lines:l=>l.id.startsWith('e4-scandi'),plans:p=>['scandi-qa5','scandi-nf6'].includes(p.id)},
+  {id:'petrovphil',label:'Petrov / Philidor',lines:l=>l.id.startsWith('petrov-')||l.id==='e4-phil'||l.id==='philidor-lion',plans:p=>['petrov-cozio','philidor-hanham'].includes(p.id)},
+  {id:'pircetc',label:'Pirc / Modern / Alekhine / Owen',lines:l=>['e4-pirc','e4-modern','e4-alekh','e4-alekh-bg4','owens-main','owens-bd3'].includes(l.id),plans:p=>['e4-pirc','e4-open','pirc-classical','alekhine-modern'].includes(p.id)},
+  {id:'caroblack',label:'Caro-Kann (Black)',lines:l=>l.id.startsWith('ck-'),plans:p=>['ck-adv','ck-class','ck-panov','ck-two','ck-fantasy','ck-exchange','ck-hill','ck-d3','ck-adv-tal','ck-karpov-squeeze','ck-ex-minority'].includes(p.id)},
+  {id:'slav',label:'Slav (Black)',lines:l=>l.id.startsWith('slav-'),plans:p=>['slav-bf5','ck-exchange'].includes(p.id)},
+  {id:'all',label:'All lines',lines:()=>true,plans:()=>true}
+];
+let STUDY_SCOPE='alle4';
+let STUDY_LINE='';           // '' = all lines in scope (explore); else line id (master)
+let STUDY_QUEUE=[];          // card objects remaining this session
+let STUDY_DONE=0,STUDY_TOTAL=0,STUDY_CARD=null,STUDY_REVEALED=false,STUDY_QUIZ_PICK=null;
+const STUDY_FEN_CACHE={};
+
+function studyScope(){return STUDY_SCOPES.find(s=>s.id===STUDY_SCOPE)||STUDY_SCOPES[0];}
+function studyScopeLines(scope){return DLINES.filter(scope.lines);}
+function studyScopePlans(scope){return PLAN_DB.filter(scope.plans);}
+function studyShuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// Walk SANs via the registered DB graph (fast); fall back to san2uci.
+function studyFenWalk(sans){
+  const fens=[INIT];let fen=INIT;
+  for(const san of sans){
+    let next=(DB[fen]&&DB[fen].moves&&DB[fen].moves[san])||null;
+    if(!next){const u=san2uci(fen,san);if(!u)break;next=applyUci(fen,u);}
+    fen=next;fens.push(fen);
+  }
+  return fens;
+}
+function studyPlanFen(plan){
+  if(!STUDY_FEN_CACHE[plan.id]){const f=studyFenWalk(plan.sans);STUDY_FEN_CACHE[plan.id]=f[f.length-1];}
+  return STUDY_FEN_CACHE[plan.id];
+}
+
+function studyDeck(scopeId,lineId){
+  const scope=STUDY_SCOPES.find(s=>s.id===scopeId)||STUDY_SCOPES[0];
+  let lines=studyScopeLines(scope),plans=studyScopePlans(scope);
+  if(lineId){
+    lines=lines.filter(l=>l.id===lineId);
+    const pid=PLAN_LINE_MAP[lineId];
+    plans=pid?PLAN_DB.filter(p=>p.id===pid):[];
+  }
+  const cards=[];
+  for(const p of plans){
+    for(const[field,prompt]of STUDY_FIELDS)
+      cards.push({id:'theme:'+p.id+':'+field,type:'theme',plan:p,field,prompt,title:p.title});
+    if(p.q&&p.opts&&p.opts.length)
+      cards.push({id:'quiz:'+p.id,type:'quiz',plan:p,title:p.title});
+  }
+  for(const l of lines){
+    const fens=studyFenWalk(l.sans);
+    const userPly=l.color==='white'?0:1;
+    for(let ply=0;ply<l.sans.length&&ply<fens.length;ply++){
+      if(ply%2!==userPly)continue;
+      if(ply<2)continue; // skip 1.e4 / 1...c6 style trivial first moves
+      cards.push({id:'move:'+l.id+':'+ply,type:'move',line:l,ply,fen:fens[ply],san:l.sans[ply],title:l.label});
+    }
+  }
+  return{scope,lines,plans,cards};
+}
+
+function srsLoad(){try{const x=JSON.parse(localStorage.getItem(SRS_KEY)||'{}');return x&&typeof x==='object'?x:{};}catch(e){return{};}}
+function srsSave(s){try{localStorage.setItem(SRS_KEY,JSON.stringify(s));}catch(e){}}
+// grade: 'again'|'hard'|'good'|'easy'. Returns the updated record.
+function srsGrade(srs,cardId,grade,now){
+  now=now||Date.now();
+  const r=srs[cardId]||{interval:0,ease:2.5,due:0,reps:0,lapses:0};
+  const DAY=86400000;
+  if(grade==='again'){
+    r.lapses++;r.ease=Math.max(1.3,r.ease-0.2);r.interval=0;r.due=now+10*60000;
+  }else if(grade==='hard'){
+    r.interval=r.reps===0?1:Math.max(1,Math.round(r.interval*1.2));
+    r.ease=Math.max(1.3,r.ease-0.15);r.due=now+r.interval*DAY;
+  }else if(grade==='good'){
+    r.interval=r.reps===0?3:Math.max(1,Math.round(r.interval*r.ease));
+    r.due=now+r.interval*DAY;
+  }else{ // easy
+    r.interval=r.reps===0?7:Math.max(1,Math.round(r.interval*r.ease*1.3));
+    r.ease=Math.min(2.8,r.ease+0.15);r.due=now+r.interval*DAY;
+  }
+  r.reps++;srs[cardId]=r;return r;
+}
+function studyDeckStats(cards,srs,now){
+  now=now||Date.now();
+  let due=0,fresh=0,mastered=0;
+  for(const c of cards){const r=srs[c.id];
+    if(!r)fresh++;else{if(r.due<=now)due++;if(r.interval>=21)mastered++;}}
+  return{due,fresh,mastered,total:cards.length};
+}
+
+function studyBuildSession(cram){
+  const{lines,plans,cards}=studyDeck(STUDY_SCOPE,STUDY_LINE);
+  const srs=srsLoad(),now=Date.now();
+  const due=[],fresh=[],future=[];
+  for(const c of cards){const r=srs[c.id];
+    if(!r)fresh.push(c);else if(r.due<=now)due.push(c);else future.push(c);}
+  studyShuffle(due);studyShuffle(fresh);
+  let queue=due.concat(fresh);
+  if(!queue.length&&cram&&future.length){
+    future.sort((a,b)=>(srs[a.id].due||0)-(srs[b.id].due||0));
+    queue=future;
+  }
+  STUDY_QUEUE=queue.slice(0,STUDY_SESSION_CAP);
+  STUDY_DONE=0;STUDY_TOTAL=STUDY_QUEUE.length;
+  return{lines,plans,cards,stats:studyDeckStats(cards,srs,now)};
+}
+
+function enterStudy(){
+  renderStudyScopes();
+  renderStudyLinePicker();
+  const{stats}=studyBuildSession(false);
+  renderStudyStats(stats);
+  studyNextCard();
+  setStat('Study: flashcards for the themes and moves of your lines. Reveal, then grade yourself honestly — Again brings the card back soon.','info');
+  setCoach('Study mode: pick a scope to explore, or one line to master it.');
+}
+function setStudyScope(id){
+  STUDY_SCOPE=id;STUDY_LINE='';
+  renderStudyScopes();renderStudyLinePicker();
+  const{stats}=studyBuildSession(false);renderStudyStats(stats);studyNextCard();
+}
+function setStudyLine(id){
+  STUDY_LINE=id||'';
+  renderStudyLinePicker();
+  const{stats}=studyBuildSession(false);renderStudyStats(stats);studyNextCard();
+}
+function studyRestart(cram){
+  const{stats}=studyBuildSession(!!cram);renderStudyStats(stats);studyNextCard();
+}
+function renderStudyScopes(){
+  const el=document.getElementById('studyscopes');if(!el)return;
+  el.innerHTML=STUDY_SCOPES.map(s=>{
+    const n=studyScopeLines(s).length;
+    return '<button class="skb studychip'+(s.id===STUDY_SCOPE?' on':'')+'" onclick="setStudyScope(\''+s.id+'\')">'+escHtml(s.label)+' ('+n+')</button>';
+  }).join('');
+}
+function renderStudyLinePicker(){
+  const el=document.getElementById('studyline');if(!el)return;
+  const lines=studyScopeLines(studyScope());
+  el.innerHTML='<option value="">All lines in scope — explore</option>'+
+    lines.map(l=>'<option value="'+l.id+'"'+(l.id===STUDY_LINE?' selected':'')+'>Master: '+escHtml(l.label)+'</option>').join('');
+  const pb=document.getElementById('studypracticeline');
+  if(pb)pb.classList.toggle('hidden',!STUDY_LINE);
+}
+function renderStudyStats(stats){
+  const el=document.getElementById('studystats');if(!el)return;
+  if(!stats){const d=studyDeck(STUDY_SCOPE,STUDY_LINE);stats=studyDeckStats(d.cards,srsLoad());}
+  el.textContent=stats.total+' cards in deck · '+stats.due+' due · '+stats.fresh+' new · '+stats.mastered+' mastered (21d+)';
+  const sc=document.getElementById('studyscore');
+  if(sc)sc.textContent=STUDY_TOTAL?('card '+Math.min(STUDY_DONE+1,STUDY_TOTAL)+' of '+STUDY_TOTAL):'';
+}
+
+function studyShowPosition(fen,flipped,title,eco,noteHtml,sans){
+  FEN=fen;HIST=[fen];SANS=sans||[];SEL=null;LDOTS=[];LF=null;LT=null;FLIPPED=!!flipped;
+  drawBoard();drawMoveList();
+  document.getElementById('opname').textContent=title;
+  document.getElementById('opeco').textContent=eco||'';
+  document.getElementById('note').innerHTML=noteHtml||'';
+  const ho=document.getElementById('hudopening'),he=document.getElementById('hudeco');
+  if(ho)ho.textContent=title;if(he)he.textContent=eco||'';
+}
+function studyNextCard(){
+  STUDY_CARD=STUDY_QUEUE.length?STUDY_QUEUE[0]:null;
+  STUDY_REVEALED=false;STUDY_QUIZ_PICK=null;
+  renderStudyStats();
+  const host=document.getElementById('studyhost');if(!host)return;
+  if(!STUDY_CARD){
+    const d=studyDeck(STUDY_SCOPE,STUDY_LINE);
+    const stats=studyDeckStats(d.cards,srsLoad());
+    host.innerHTML='<div class="studyfront"><b>'+(STUDY_DONE?'Session complete.':'Nothing due right now.')+'</b>'+
+      '<p>'+stats.total+' cards in this deck · '+stats.due+' due · '+stats.fresh+' new · '+stats.mastered+' mastered.</p>'+
+      '<p>Come back when cards are due, pick another scope or line, or cram ahead of schedule.</p></div>'+
+      '<div class="studybtnrow"><button class="cb p" onclick="studyRestart(true)">Cram anyway</button>'+
+      '<button class="cb" onclick="studyPracticeScope()">Practice this scope in Train</button></div>';
+    return;
+  }
+  const c=STUDY_CARD;
+  if(c.type==='move'){
+    studyShowPosition(c.fen,c.line.color==='black',c.line.label,c.line.group,
+      '<em>Flashcard: recall your repertoire move.</em>',c.line.sans.slice(0,c.ply));
+    const moveNo=Math.floor(c.ply/2)+1;
+    host.innerHTML='<div class="studytype">Move recall · '+(c.line.color==='white'?'White':'Black')+' to move</div>'+
+      '<div class="studyfront"><b>'+escHtml(c.line.label)+'</b><p>Move '+moveNo+': what is your repertoire move here?</p></div>'+
+      '<div id="studyanswer"></div>'+studyRevealRow();
+  }else{
+    const p=c.plan;
+    studyShowPosition(studyPlanFen(p),p.side==='Black',p.title,p.eco,
+      '<em>Flashcard: recall the plan before revealing.</em>',p.sans);
+    if(c.type==='theme'){
+      host.innerHTML='<div class="studytype">Theme · '+escHtml(p.side)+'</div>'+
+        '<div class="studyfront"><b>'+escHtml(p.title)+'</b><p>'+escHtml(c.prompt)+'</p></div>'+
+        '<div id="studyanswer"></div>'+studyRevealRow();
+    }else{ // quiz
+      const order=p.opts.map((x,i)=>({x,i})).sort(()=>Math.random()-.5);
+      host.innerHTML='<div class="studytype">Quiz · '+escHtml(p.side)+'</div>'+
+        '<div class="studyfront"><b>'+escHtml(p.title)+'</b><p>'+escHtml(p.q)+'</p></div>'+
+        '<div id="studyopts">'+order.map(o=>'<button class="qopt" data-i="'+o.i+'" onclick="studyQuizPick(this,'+o.i+')">'+escHtml(o.x)+'</button>').join('')+'</div>'+
+        '<div id="studyanswer"></div><div id="studygraderow"></div>';
+    }
+  }
+}
+function studyRevealRow(){
+  return '<div class="studybtnrow" id="studyrevealrow"><button class="cb p studybig" onclick="studyReveal()">Reveal</button></div><div id="studygraderow"></div>';
+}
+function studyGradeRow(){
+  return '<div class="studybtnrow studygrades">'+
+    '<button class="cb studybig" onclick="studyGrade(\'again\')">Again<small>&lt;10m</small></button>'+
+    '<button class="cb studybig" onclick="studyGrade(\'hard\')">Hard</button>'+
+    '<button class="cb studybig" onclick="studyGrade(\'good\')">Good</button>'+
+    '<button class="cb studybig" onclick="studyGrade(\'easy\')">Easy</button></div>';
+}
+function studyBlueprintHtml(p,highlightField){
+  const boxes=STUDY_FIELDS.map(([f])=>{
+    const label={goal:'Your goal',breaks:'Pawn breaks',pieces:'Piece map',opp:'Opponent wants',trigger:'Trigger',mistake:'Common mistake'}[f];
+    return '<div class="planbox'+(f===highlightField?' studyhl':'')+'"><b>'+label+'</b><span>'+escHtml(p[f]||'')+'</span></div>';
+  }).join('');
+  return '<div class="planmeta">'+boxes+'</div>';
+}
+function studyReveal(){
+  if(!STUDY_CARD||STUDY_REVEALED)return;
+  STUDY_REVEALED=true;
+  const c=STUDY_CARD,ans=document.getElementById('studyanswer');
+  document.getElementById('studyrevealrow')?.remove();
+  if(c.type==='move'){
+    const note=stripHtml(moveNote(c.fen,c.san,c.line.color));
+    // show the move on the board
+    const fens=studyFenWalk(c.line.sans.slice(0,c.ply+1));
+    studyShowPosition(fens[fens.length-1],c.line.color==='black',c.line.label,c.line.group,
+      '<strong>'+escHtml(c.san)+'</strong>'+(note?' — '+escHtml(note):''),c.line.sans.slice(0,c.ply+1));
+    if(ans)ans.innerHTML='<div class="studyanswer"><b>'+escHtml(c.san)+'</b>'+(note?'<p>'+escHtml(note)+'</p>':'')+'</div>';
+  }else if(c.type==='theme'){
+    if(ans)ans.innerHTML='<div class="studyanswer"><p>'+escHtml(c.plan[c.field]||'')+'</p></div>'+studyBlueprintHtml(c.plan,c.field);
+  }
+  const gr=document.getElementById('studygraderow');if(gr)gr.innerHTML=studyGradeRow();
+}
+function studyQuizPick(btn,i){
+  if(!STUDY_CARD||STUDY_REVEALED)return;
+  STUDY_REVEALED=true;STUDY_QUIZ_PICK=i;
+  const p=STUDY_CARD.plan,correct=i===p.a;
+  document.querySelectorAll('#studyopts .qopt').forEach(b=>{
+    b.disabled=true;
+    if(+b.dataset.i===p.a)b.classList.add('right');
+    else if(b===btn)b.classList.add('wrong');
+  });
+  const ans=document.getElementById('studyanswer');
+  if(ans)ans.innerHTML='<div class="studyanswer"><b>'+(correct?'✓ Correct':'✗ Not the main plan')+'</b></div>'+studyBlueprintHtml(p,null);
+  const gr=document.getElementById('studygraderow');
+  if(gr)gr.innerHTML='<div class="studybtnrow"><button class="cb p studybig" onclick="studyGrade()">Next — grade '+(correct?'Good':'Again')+'</button></div><div class="studyautograde">or override:</div>'+studyGradeRow();
+}
+function studyGrade(grade){
+  if(!STUDY_CARD)return;
+  if(!grade&&STUDY_CARD.type==='quiz')grade=STUDY_QUIZ_PICK===STUDY_CARD.plan.a?'good':'again';
+  const srs=srsLoad();
+  srsGrade(srs,STUDY_CARD.id,grade);srsSave(srs);
+  STUDY_QUEUE.shift();STUDY_DONE++;
+  if(grade==='again')STUDY_QUEUE.push(STUDY_CARD); // same-session requeue
+  STUDY_TOTAL=STUDY_DONE+STUDY_QUEUE.length;
+  studyNextCard();
+}
+function studyPracticeScope(){
+  const lines=studyScopeLines(studyScope());
+  if(!lines.length){setStat('No lines in this scope.','bad');return;}
+  SEL_LINES=new Set(lines.map(l=>l.id));
+  setMode('drill');startRandom();
+}
+function studyPracticeLine(){
+  if(!STUDY_LINE)return;
+  SEL_LINES=new Set([STUDY_LINE]);
+  setMode('drill');startRandom();
+}
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 if(!DB[INIT])DB[INIT]={name:'Starting Position',eco:'',note:'Welcome! Drill your opening repertoire.',moves:{}};
