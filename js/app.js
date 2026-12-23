@@ -922,6 +922,7 @@ function handlePracticeMove(uci){
     const why=stripHtml(moveNote(beforeFen,san,SESSION_COLOR));
     const msg='✓ Correct: '+san+(why?' — '+why:'');
     setStat(msg,'ok');setCoach(msg);
+    logTrain('you','✓ '+moveLabel(SANS.length-1,san),why);
     renderStudy();
     setTimeout(practiceAutoReply,450);
     return;
@@ -933,12 +934,34 @@ function handlePracticeMove(uci){
   const explanation=explainExpectedMove(expected,beforeFen);
   const miss='✗ '+san+' is legal, but it leaves your selected repertoire. '+explanation;
   setStat(miss,'bad');setCoach(miss);
+  logTrain('miss','✗ '+moveLabel(SANS.length-1,san),'Not in your repertoire. '+explanation);
   document.getElementById('note').innerHTML='<strong>Why this is a miss:</strong> '+explanation;
   setTimeout(()=>{
     FEN=beforeFen;HIST=beforeHist;SANS=beforeSans;SEL=null;LDOTS=[];LF=null;LT=null;PRACTICE_LOCK=false;
     refreshPanel();drawBoard();drawMoveList();renderStudy();
     setStat('Try the position again.','info');setCoach(miss);
   },2400);
+}
+
+// ─── TRAIN MOVE LOG ──────────────────────────────────────────────────────────
+// One card per turn (your move + the reply), newest card on top, so the reply
+// never overwrites the explanation of your own move.
+let TLOG=[];
+function moveLabel(ply,san){return (Math.floor(ply/2)+1)+(ply%2?'… ':'. ')+san;}
+function logTrain(kind,head,text){
+  const row={kind,head,text:(text||'').replace(/^\d+\s*(\.+|…)\s*\S+\s*[—–]\s*/,'')};
+  if(kind==='you'||kind==='miss'||!TLOG.length)TLOG.unshift([row]);else TLOG[0].push(row);
+  renderTrainLog();
+}
+function clearTrainLog(){TLOG=[];renderTrainLog();}
+function renderTrainLog(){
+  const el=document.getElementById('trainlog');if(!el)return;
+  const on=MODE==='drill'&&TLOG.length>0;
+  el.classList.toggle('hidden',!on);
+  document.body.classList.toggle('logging',on);
+  el.innerHTML=TLOG.map(turn=>'<div class="turn">'+turn.map(r=>
+    '<div class="lrow '+r.kind+'"><b>'+escHtml(r.head)+'</b>'+(r.text?' <span>'+escHtml(r.text)+'</span>':'')+'</div>').join('')+'</div>').join('');
+  el.scrollTop=0;
 }
 
 // ─── LINE SELECTION / SESSION START ──────────────────────────────────────────
@@ -1008,7 +1031,7 @@ function midSkillLevel(){
 
 function setStartButton(running){
   const b=document.getElementById('randbtn');
-  b.textContent=running?'↻ New Session':'▶ Start Session';
+  b.textContent=running?'↻ New':'▶ Start Session';
   b.classList.toggle('p',!running);
 }
 
@@ -1081,6 +1104,7 @@ function beginMiddlegameStudy(){
   refreshPanel();drawBoard();drawMoveList();renderStudy();renderMiddlegamePanel(true);
   const msg='MIDDLEGAME TRAINING: '+STUDY_PLAN.title+'. Opening complete — now play about 10 more moves. Opponent ~'+MID_RATING+'; your moves are judged by full-strength Stockfish.';
   setStat(msg,'info');setCoach(msg+' Goal: '+STUDY_PLAN.goal+' Key breaks: '+STUDY_PLAN.breaks);
+  logTrain('info','Middlegame: '+STUDY_PLAN.title,'Goal: '+STUDY_PLAN.goal+' Key breaks: '+STUDY_PLAN.breaks);
   if(parseFen(FEN).turn!==(SESSION_COLOR==='white'?'w':'b'))setTimeout(studyPlanBotReply,350);
   else prepareMiddlegameTurn();
 }
@@ -1116,6 +1140,7 @@ function studyPlanBotReply(){
     const san=uci2san(FEN,uci);setLastUci(uci);
     FEN=applyUci(FEN,uci);HIST.push(FEN);SANS.push(san);SEL=null;LDOTS=[];
     refreshPanel();drawBoard();drawMoveList();
+    logTrain('opp',moveLabel(SANS.length-1,san),'');
     if(SANS.length>=STUDY_PLAN_TARGET_PLY||!legalMoves(FEN).length){finishPracticeLine(true);return;}
     setCoach('~'+MID_RATING+' opponent played '+san+'. Your previous feedback stays below; now find the best response.');
     renderStudy();prepareMiddlegameTurn();
@@ -1147,6 +1172,7 @@ function handleStudyMiddlegameMove(uci){
     setStat(grade.icon+' '+grade.label+': '+san,'info');setCoach(stripHtml(MID_FEEDBACK));
     renderStudy();
     const retry=['Inaccuracy','Mistake','Miss','Blunder'].includes(grade.label);
+    logTrain(retry?'miss':'you',grade.icon+' '+moveLabel(beforeSans.length,san)+' — '+grade.label,liveMoveExplanation(beforeFen,san,grade,bestSan,loss,null));
     if(retry){
       setTimeout(()=>{
         FEN=beforeFen;HIST=beforeHist;SANS=beforeSans;SEL=null;LDOTS=[];LF=null;LT=null;
@@ -1186,6 +1212,7 @@ function finishPracticeLine(fromMiddlegame=false){
   SESSION_STARTED=false;PRACTICE_LOCK=true;SEL=null;LDOTS=[];
   const msg=fromMiddlegame?'🏁 Middlegame lab complete. Start Session for another opening → plan sequence.':'🏁 Repertoire line complete. Start Session again for another randomized branch.';
   setStat(msg,'ok');setCoach(msg);renderStudy();drawBoard();
+  logTrain('info',msg,'');
 }
 
 function practiceAutoReply(){
@@ -1212,11 +1239,12 @@ function practiceAutoReply(){
   const uci=san2uci(FEN,san);
   if(!uci){setStat('Repertoire data error at '+san+'.','bad');return;}
   setLastUci(uci);
+  const why=stripHtml(moveNote(FEN,san,SESSION_COLOR));
   const nf=applyUci(FEN,uci);FEN=nf;HIST.push(nf);SANS.push(san);SEL=null;LDOTS=[];
+  logTrain('opp',moveLabel(SANS.length-1,san),why);
   refreshPanel();drawBoard();drawMoveList();renderStudy();
   if(completedPracticeLines().length){setTimeout(()=>finishPracticeLine(),300);return;}
   setStat('Opponent played '+san+'. Your turn.','info');
-  if(LAST_COACH)setCoach(LAST_COACH+'  •  Opponent: '+san+'.');
 }
 
 function doHint(){
@@ -1238,11 +1266,13 @@ function doHint(){
     renderMiddlegamePanel(true);
     const best=MID_PRE_ANALYSIS?.best?uci2san(FEN,MID_PRE_ANALYSIS.best):'';
     setCoach('Middlegame hint: '+(best?'Stockfish best move is '+best+'. ':'')+'Goal: '+STUDY_PLAN.goal+' Pawn breaks: '+STUDY_PLAN.breaks);
+    logTrain('info','💡 Hint',LAST_COACH);
     return;
   }
   const moves=expectedPracticeMoves();
   if(!moves.length){setStat('No more moves in this selected line.','info');return;}
-  setStat('💡 '+explainExpectedMove(moves,FEN),'info');
+  const hint=explainExpectedMove(moves,FEN);
+  setStat('💡 '+hint,'info');logTrain('info','💡 Hint',hint);
 }
 
 // ─── BOT MODE ─────────────────────────────────────────────────────────────────
@@ -2484,6 +2514,7 @@ function goBack(){
 function fullReset(){
   MISTAKE_REPLAY=null;
   FEN=INIT;HIST=[INIT];SANS=[];SEL=null;LDOTS=[];LF=null;LT=null;
+  clearTrainLog();
   BOT_ACTIVE=false;BOT_LOG=[];BOT_RESULT=null;RESIGN_ARMED=false;
   document.getElementById('gameoveroverlay')?.classList.add('hidden');
   if(typeof updateBotButtons==='function')updateBotButtons();
