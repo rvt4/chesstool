@@ -740,7 +740,56 @@ function drawBoard(){
     }
   }
   drawCoords();
+  drawArrows();
 }
+
+// ─── STUDY ARROWS ───────────────────────────────────────────────────────────
+let ARROWS=null; // {plan, layer} or {list}
+const LAYERS={b:['Pawn moves','#2e7d32'],p:['Your pieces','#1565c0'],o:['Their ideas','#c62828']};
+function sqXY(s){
+  const f=s.charCodeAt(0)-97,r=+s[1]-1;
+  return [(FLIPPED?7-f:f)*100+50,(FLIPPED?r:7-r)*100+50];
+}
+function drawArrows(){
+  if(!ARROWS)return;
+  const d=ARROWS.plan?PLAN_ARROWS[ARROWS.plan]:null;
+  const list=d?d[ARROWS.layer]:ARROWS.list;
+  const color=d?LAYERS[ARROWS.layer][1]:LAYERS.p[1];
+  let out='';
+  (d?d.k:[]).forEach(s=>{const[x,y]=sqXY(s);out+=`<rect x="${x-46}" y="${y-46}" width="92" height="92" rx="10" fill="rgba(255,193,7,.22)" stroke="#e0a800" stroke-width="7"/>`;});
+  const badges=[];
+  list.forEach(([path],i)=>{
+    const pts=path.split(' ').map(sqXY);
+    const n=pts.length-1,[x1,y1]=pts[n-1],[x2,y2]=pts[n];
+    const len=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/len,uy=(y2-y1)/len;
+    const bx=x2-ux*34,by=y2-uy*34;
+    const line=pts.slice(0,n).concat([[bx,by]]).map(p=>p.join(',')).join(' ');
+    out+=`<g opacity=".86"><polyline points="${line}" fill="none" stroke="${color}" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>`+
+      `<polygon points="${x2},${y2} ${bx-uy*25},${by+ux*25} ${bx+uy*25},${by-ux*25}" fill="${color}"/></g>`;
+    if(d)badges.push([x2-ux*52,y2-uy*52,i+1]);
+  });
+  badges.forEach(([x,y,n])=>{out+=`<circle cx="${x}" cy="${y}" r="19" fill="#fff" stroke="${color}" stroke-width="5"/><text x="${x}" y="${y+9}" text-anchor="middle" font-size="27" font-weight="700" fill="#111">${n}</text>`;});
+  document.getElementById('board').insertAdjacentHTML('beforeend','<svg class="arrows" viewBox="0 0 800 800" aria-hidden="true">'+out+'</svg>');
+}
+function renderArrowKey(){
+  const el=document.getElementById('arrowkey');if(!el)return;
+  const d=ARROWS&&ARROWS.plan&&PLAN_ARROWS[ARROWS.plan];
+  el.classList.toggle('hidden',!d);
+  if(!d)return;
+  el.innerHTML='<p class="plain">'+escHtml(d.s)+'</p><div class="layerrow">'+
+    Object.entries(LAYERS).filter(([k])=>d[k].length).map(([k,[name,col]])=>
+      '<button class="layerbtn'+(k===ARROWS.layer?' on':'')+'" style="--c:'+col+'" onclick="setArrowLayer(\''+k+'\')">'+name+'</button>').join('')+
+    '</div><ol>'+d[ARROWS.layer].map(a=>'<li>'+escHtml(a[1])+'</li>').join('')+'</ol>';
+}
+function setArrowLayer(k){ARROWS.layer=k;drawBoard();renderArrowKey();}
+function showPlanArrows(plan,field){
+  const d=PLAN_ARROWS[plan.id];if(!d)return;
+  let layer={pieces:'p',opp:'o',mistake:'o'}[field]||'b';
+  if(!d[layer].length)layer='p';
+  ARROWS={plan:plan.id,layer};drawBoard();renderArrowKey();
+  document.querySelector('.bwrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function clearArrows(){ARROWS=null;renderArrowKey();}
 
 function drawCoords(){
   const RANKS=['8','7','6','5','4','3','2','1'];
@@ -939,11 +988,11 @@ function selectLineFamily(which){
     if(which==='all')SEL_LINES.add(l.id);
     else if(which==='alle4'||which==='white'){if(l.color==='white')SEL_LINES.add(l.id);}
     else if(which==='italian'){if(l.id.startsWith('it-'))SEL_LINES.add(l.id);}
-    else if(which==='caroslav'||which==='black'){if(l.id.startsWith('ck-')||l.id.startsWith('slav-'))SEL_LINES.add(l.id);}
+    else if(which==='caroslav'||which==='black'){if(l.color==='black')SEL_LINES.add(l.id);}
     else if(l.color===which)SEL_LINES.add(l.id);
   });
   buildLineSelector();
-  const label=(which==='alle4'||which==='white')?'all 1.e4 lines (White)':which==='italian'?'Italian lines only':(which==='caroslav'||which==='black')?'Caro-Kann + Slav lines':'all lines';
+  const label=(which==='alle4'||which==='white')?'all 1.e4 lines (White)':which==='italian'?'Italian lines only':(which==='caroslav'||which==='black')?'all Black lines':'all lines';
   setStat('Selected '+label+'. Press Start Session.','info');
   setCoach('Selected '+label+'.');
 }
@@ -983,6 +1032,7 @@ function startRandom(){
 
 
 const PLAN_LINE_MAP={
+  'english-caro':'c4-caro',
   'it-main':'it-pianissimo','it-2n':'it-2n-quiet','it-hung':'it-pianissimo','it-semi':'e4-italian',
   'e4-phil':'philidor-hanham','philidor-lion':'philidor-hanham',
   'e4-sic-nf6':'e4-alapin','e4-sic-d5':'sic-alapin-iqp','e4-sic-e6':'fr-advance-deep','e4-sic-d6':'sic-alapin-d6',
@@ -2460,7 +2510,8 @@ function doFlip(){FLIPPED=!FLIPPED;drawBoard();}
 // ─── MODE SWITCHING ───────────────────────────────────────────────────────────
 function setMode(mode){
   if(typeof calcLeave==='function')calcLeave();
-  MISTAKE_REPLAY=null;PUZZLE=null;
+  MISTAKE_REPLAY=null;PUZZLE=null;clearArrows();
+  document.body.classList.toggle('studymode',mode==='study');
   MODE=mode;BOT_ACTIVE=false;SEL=null;LDOTS=[];SESSION_STARTED=false;PRACTICE_LOCK=false;STUDY_PHASE='opening';STUDY_PLAN=null;MID_FEEDBACK='';MID_PRE_ANALYSIS=null;
   document.querySelectorAll('.nb').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   document.getElementById('morebtn').classList.toggle('on',['study','mistakes','calc','stats'].includes(mode));
@@ -3403,6 +3454,7 @@ const STUDY_SCOPES=[
   {id:'pircetc',label:'Pirc / Modern / Alekhine / Owen',lines:l=>['e4-pirc','e4-modern','e4-alekh','e4-alekh-bg4','owens-main','owens-bd3'].includes(l.id),plans:p=>['e4-pirc','e4-open','pirc-classical','alekhine-modern'].includes(p.id)},
   {id:'caroblack',label:'Caro-Kann (Black)',lines:l=>l.id.startsWith('ck-'),plans:p=>['ck-adv','ck-class','ck-panov','ck-two','ck-fantasy','ck-exchange','ck-hill','ck-d3','ck-adv-tal','ck-karpov-squeeze','ck-ex-minority'].includes(p.id)},
   {id:'slav',label:'Slav (Black)',lines:l=>l.id.startsWith('slav-'),plans:p=>['slav-bf5','ck-exchange'].includes(p.id)},
+  {id:'vsc4',label:'vs c4 / London (Black)',lines:l=>l.id==='english-caro'||l.id.startsWith('london-'),plans:p=>p.id==='c4-caro'},
   {id:'all',label:'All lines',lines:()=>true,plans:()=>true}
 ];
 let STUDY_SCOPE='alle4';
@@ -3550,6 +3602,7 @@ function renderStudyStats(stats){
 }
 
 function studyShowPosition(fen,flipped,title,eco,noteHtml,sans){
+  clearArrows();
   FEN=fen;HIST=[fen];SANS=sans||[];SEL=null;LDOTS=[];LF=null;LT=null;FLIPPED=!!flipped;
   drawBoard();drawMoveList();
   document.getElementById('opname').textContent=title;
@@ -3564,6 +3617,7 @@ function studyNextCard(){
   renderStudyStats();
   const host=document.getElementById('studyhost');if(!host)return;
   if(!STUDY_CARD){
+    clearArrows();drawBoard();
     const d=studyDeck(STUDY_SCOPE,STUDY_LINE);
     const stats=studyDeckStats(d.cards,srsLoad());
     host.innerHTML='<div class="studyfront"><b>'+(STUDY_DONE?'Session complete.':'Nothing due right now.')+'</b>'+
@@ -3627,8 +3681,11 @@ function studyReveal(){
     studyShowPosition(fens[fens.length-1],c.line.color==='black',c.line.label,c.line.group,
       '<strong>'+escHtml(c.san)+'</strong>'+(note?' — '+escHtml(note):''),c.line.sans.slice(0,c.ply+1));
     if(ans)ans.innerHTML='<div class="studyanswer"><b>'+escHtml(c.san)+'</b>'+(note?'<p>'+escHtml(note)+'</p>':'')+'</div>';
+    const u=san2uci(c.fen,c.san);
+    if(u){ARROWS={list:[[u.slice(0,2)+' '+u.slice(2,4)]]};drawBoard();}
   }else if(c.type==='theme'){
-    if(ans)ans.innerHTML='<div class="studyanswer"><p>'+escHtml(c.plan[c.field]||'')+'</p></div>'+studyBlueprintHtml(c.plan,c.field);
+    if(ans)ans.innerHTML='<div class="studyanswer"><p>'+escHtml(c.plan[c.field]||'')+'</p></div><details class="fullplan"><summary>Full plan in words</summary>'+studyBlueprintHtml(c.plan,c.field)+'</details>';
+    showPlanArrows(c.plan,c.field);
   }
   const gr=document.getElementById('studygraderow');if(gr)gr.innerHTML=studyGradeRow();
 }
@@ -3636,6 +3693,7 @@ function studyQuizPick(btn,i){
   if(!STUDY_CARD||STUDY_REVEALED)return;
   STUDY_REVEALED=true;STUDY_QUIZ_PICK=i;
   const p=STUDY_CARD.plan,correct=i===p.a;
+  showPlanArrows(p,'breaks');
   document.querySelectorAll('#studyopts .qopt').forEach(b=>{
     b.disabled=true;
     if(+b.dataset.i===p.a)b.classList.add('right');
