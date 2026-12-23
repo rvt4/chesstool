@@ -3,13 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ChessTool V2.40</title>
-<link rel="stylesheet" href="styles.css?v=2.40">
+<title>ChessTool V2.42</title>
+<link rel="stylesheet" href="styles.css?v=2.42">
 
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#261b14">
 </head>
 <body>
 <header>
-  <div class="logo">♟ ChessTool <small>1.e4 / Italian · Caro-Kann · Slav · V2.40</small></div>
+  <div class="logo">♟ ChessTool <small>1.e4 / Italian · Caro-Kann · Slav · V2.42</small></div>
   <nav id="mainnav">
     <button class="nb on" data-mode="drill" onclick="setMode('drill')"><i aria-hidden="true">♟</i>Train</button>
     <button class="nb" data-mode="bot" onclick="setMode('bot')"><i aria-hidden="true">♜</i>vs Bot</button>
@@ -47,6 +51,7 @@
       <div class="playhudtop"><span id="hudopening">Starting Position</span><span id="hudeco"></span></div>
       <div id="hudmsg">Choose Train or vs Bot.</div>
     </div>
+    <div id="trainlog" class="trainlog hidden" aria-live="polite"></div>
     <div id="arrowkey" class="arrowkey hidden" aria-live="polite"></div>
     <div id="reviewdock" class="reviewdock hidden">
       <div class="reviewnav">
@@ -79,7 +84,7 @@
         <div id="note">Select a mode above to begin.</div>
       </div>
     </div>
-    <div class="card"><div class="ch">Status</div><div class="cb2"><div id="stat" class="info">Welcome!</div></div></div>
+    <div class="card"><div class="ch">Status</div><div class="cb2"><div id="stat" class="info">Welcome!</div><div id="offlinestat" class="offlinestat"></div></div></div>
     <div class="card" id="mvcard"><div class="ch">Moves</div><div class="cb2"><div id="mvlist"></div></div></div>
     <!-- drill line picker -->
     <div class="card" id="linecard">
@@ -113,7 +118,7 @@
         </div>
       </div>
     </div>
-    <!-- study: flashcards + spaced repetition (V2.40) -->
+    <!-- study: flashcards + spaced repetition (V2.42) -->
     <div class="card hidden" id="studycard">
       <div class="ch"><span>Study · Flashcards</span><span id="studyscore" style="color:var(--acc);font-size:.8rem"></span></div>
       <div class="cb2">
@@ -269,8 +274,19 @@
 <script src="data/positional.js"></script>
 <script src="data/plans.js?v=2.40"></script>
 <script src="data/arrows.js?v=2.40"></script>
-<script src="js/app.js?v=2.40"></script>
+<script src="js/app.js?v=2.41"></script>
 <script src="js/cmplan.js?v=1"></script>
 <script src="js/calc.js?v=3"></script>
+<script>
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{
+    const el=document.getElementById('offlinestat');
+    const site=await caches.match('js/app.js',{ignoreSearch:true});
+    const engine=await caches.match('https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js');
+    el.textContent=site&&engine?'✓ Saved for offline use, including Stockfish.':
+      site?'Site saved for offline use. Stockfish not saved yet: reload while online.':'';
+  }).catch(()=>{});
+}
+</script>
 </body>
 </html>

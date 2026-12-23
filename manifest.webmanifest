@@ -1,0 +1,2 @@
+{"name":"ChessTool","short_name":"ChessTool","start_url":"./","scope":"./","display":"standalone",
+ "background_color":"#1c1410","theme_color":"#261b14","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}

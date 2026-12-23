@@ -1,4 +1,12 @@
-# ChessTool V2.40
+# ChessTool V2.42
+
+## New in V2.42 — Works offline
+- `sw.js` saves the site and the Stockfish engine on your device after one online visit (needs https, e.g. GitHub Pages).
+- Online you always get the latest upload; offline you get the saved copy. Chess.com game import still needs a connection.
+- The Status card says when the offline copy is ready. `manifest.webmanifest` and `icon.png` allow Add to Home Screen.
+
+## New in V2.41 — Train move log
+- Each move's explanation stays in a scrollable log under the board (newest turn on top), so the opponent's reply no longer replaces it.
 
 ## New in V2.40 — Study visuals
 - Reveal now draws numbered arrows and key squares, with a plain-English summary. Switch between pawn moves, your pieces and their ideas (`data/arrows.js`).

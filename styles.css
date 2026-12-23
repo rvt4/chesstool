@@ -430,3 +430,22 @@ body.calcmode .playhudtop{display:none} /* don't leak the opening name while cal
 .deckpick{border-top:1px solid var(--bdr);margin-top:12px}
 body.studymode .playhud,body.studymode .bctrl{display:none}
 @media(max-width:800px){.arrowkey{margin:0 8px;max-width:none}body.studymode #mvcard{display:none}}
+
+/* V2.41 train move log */
+.trainlog{width:100%;max-width:500px;max-height:240px;overflow-y:auto;overscroll-behavior:contain;background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:0 12px;font-size:.84rem;line-height:1.45}
+.turn{padding:8px 0;border-bottom:1px solid var(--bdr)}
+.turn:last-child{border-bottom:0}
+.turn:not(:first-child){opacity:.75}
+.lrow+.lrow{margin-top:6px}
+.lrow b{font-weight:600}
+.lrow.you b{color:#7fc97f}
+.lrow.miss b{color:#ef7b7b}
+.lrow.opp b,.lrow.info b{color:var(--acc)}
+body.logging .playhud{display:none}
+@media(max-width:800px){
+  .trainlog{width:auto;max-width:none;margin:0 8px;max-height:max(116px,calc(100vh - 8*var(--sq) - 180px));max-height:max(116px,calc(100svh - 8*var(--sq) - 180px))}
+  body.logging .bctrl .cb{flex-basis:17%;padding-left:2px;padding-right:2px}
+}
+
+.offlinestat{font-size:.75rem;color:var(--muted);margin-top:6px}
+.offlinestat:empty{display:none}
